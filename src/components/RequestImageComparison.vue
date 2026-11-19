@@ -3,7 +3,9 @@ import { computed, ref, watch } from 'vue'
 import CurrentUserImage from '@/components/CurrentUserImage.vue'
 const props = defineProps({ record: { type: Object, required: true }, responseBody: { default: null } })
 const selectedIndex = ref(0)
-const complete = computed(() => props.responseBody?.code === 'SUCCESS' && Array.isArray(props.responseBody.candidates))
+const complete = computed(() => Array.isArray(props.responseBody?.candidates) && (
+  props.record.mode === 'sync' ? props.record.result === 'success' : props.responseBody.code === 'SUCCESS'
+))
 const emptyResult = computed(() => props.record.result === 'failure' ? '本次查重失败' : complete.value ? '本次查重无候选' : ['running', 'waiting'].includes(props.record.result) ? '查重处理中' : '暂无查重结果')
 const candidates = computed(() => complete.value ? props.responseBody.candidates : [])
 const candidate = computed(() => candidates.value[selectedIndex.value] || null)

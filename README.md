@@ -127,40 +127,25 @@ Mock 保留独立数据和演示登录；新建账户及重置密码会显示可
 
 管理员和运维员均可访问一级 `/applicants` 页面。当前快照与日志共用业务数据，支持记录图像及指位查看、精确查询、互斥模态筛选、时间排序和日志联动；以最新 [统一开发说明](<docs/20261111-ABIS mock界面开发文档.md>) 为准。此前独立 68 人样例已被同一业务快照替换。
 
-## mock 与真实接口的切换
+## Vite 后端联调
 
-编辑 `.env.development`：
+使用 Node.js 22.12 或更新版本运行 `npm ci`。在 Git 忽略的 `.env.integration.local` 中填写后端地址，覆盖 `.env.integration` 中的占位配置。
 
-- `VITE_USE_MOCK=true` —— 走 mock 适配器，数据由 `src/mock/` 生成（**当前默认**）
-- `VITE_USE_MOCK=false` —— 走真实 HTTP 适配器，调用 ABIS 管理 API
+```dotenv
+ABIS_PROXY_TARGET=http://后端IP:端口
+```
 
-切换时**页面代码无需改动**，只需替换 `src/api/adapters/` 下的实现。
+```bash
+npm run dev:integration
+```
 
-> 上面的 `.env.development` **只对 `npm run dev` 生效**，对生产构建无效 —— 见下一节。
+打开 `http://localhost:5187/login` 并使用后端账号。Vite 把浏览器的 `/abis-admin/` 请求转发到配置的目标。换地址后重新启动 Vite。
 
-## ⚠ 生产构建（部署前必读）
+联调模式接入同步 ABIS 的登录、会话、账户、申请人与图像、请求日志、审计和匹配阈值。登录后默认打开申请人列表。服务状态和主机资源在 Mock 模式中可查看，启动命令为 `npm run dev:mock`。
 
-**当前工程没有 `.env.production`，所以直接 `npm run build` 打出来的产物会走 mock 适配器。**
+## 构建
 
-Vite 的 env 加载规则是：`npm run build` 以 `mode=production` 运行，**不加载** `.env.development`。
-于是生产构建里 `VITE_USE_MOCK` 是 `undefined`，而 `src/api/index.js` 的取值逻辑是
-「非 `'false'` 即视为 mock」，结果落到 mock。
-
-当前界面会明确显示「Mock 演示数据」，但构建命令本身不会因为使用 Mock 而失败。
-Mock 产物使用演示凭据（`admin`/`admin123`、`ops.zhang`/`ops123`），数据来源提示不会将它转换为真实认证。
-
-契约冻结、准备交付时：
-
-1. 新建 `.env.production`，显式写：
-
-   ```
-   VITE_USE_MOCK=false
-   ```
-
-2. 构建后**确认真的走了真实适配器**：`npm run preview` 打开页面，在浏览器 Network 面板里
-   应看到对 ABIS 管理 API 的真实请求。若**一个请求都没有**，说明还在 mock 上。
-
-3. 在真实认证接通之前，**任何 `dist/` 都不得对外部署。**
+`npm run build` 默认构建 Mock 版。使用 `VITE_USE_MOCK=false npm run build` 构建 HTTP 版。部署 `dist/` 时，由 Web 服务器提供 SPA 路由回退和 `/abis-admin/` 的同源转发。
 
 ## 文档
 
@@ -168,8 +153,3 @@ Mock 产物使用演示凭据（`admin`/`admin123`、`ops.zhang`/`ops123`），�
 - `docs/2026-09-14-实施计划.md` —— 实施计划
 - [待澄清清单 v2](docs/2026-10-16-待澄清清单v2.md) —— 按主题分组的问题与结论填写表，后续评审使用此版
 - [原待澄清清单](docs/2026-09-14-待澄清清单.md) —— 原始编号及历史排查记录
-
-## 注意
-
-管理 API 契约尚未冻结（见设计方案 §11）。`src/api/adapters/http.js` 目前只有骨架，
-任何调用都会抛出明确错误，不会静默失败。

@@ -327,6 +327,12 @@ export default {
     return result
   },
 
+  async getLog(requestId) {
+    const { items } = await this.listLogs({ requestId, page: 1, pageSize: 1 })
+    if (!items.length) throw new Error('未找到对应的请求日志')
+    return items[0]
+  },
+
   async listAudits(params = {}) {
     await delay()
     const dates = audits.map(row => row.operatedAt.slice(0, 10)).sort()

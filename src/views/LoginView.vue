@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { APP_NAME } from '@/constants/nav'
+import { APP_NAME, HOME_ROUTE } from '@/constants/nav'
 import BrandMark from '@/components/BrandMark.vue'
 import LoginBackdrop from '@/components/LoginBackdrop.vue'
 
@@ -43,7 +43,7 @@ async function handleSubmit() {
   // 于是用户在「登录成功」之后继续停在登录页，且没有任何提示。
   // 只取第一项，且必须确认是字符串。
   const redirect = Array.isArray(raw) ? raw[0] : raw
-  router.push(typeof redirect === 'string' && redirect ? redirect : { name: 'monitor' })
+  router.push(typeof redirect === 'string' && redirect ? redirect : { name: HOME_ROUTE })
 }
 </script>
 

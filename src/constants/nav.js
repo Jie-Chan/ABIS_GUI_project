@@ -9,9 +9,11 @@
  *   本表与守卫只用于隐藏无权限入口，属于体验优化。
  */
 import { PERMISSION } from '@/constants/roles'
+import { useMock } from '@/api/config'
 
 /** 应用名 —— 侧栏品牌位与登录页标题指的是同一个东西 */
 export const APP_NAME = 'ABIS 管理控制台'
+export const HOME_ROUTE = useMock ? 'monitor' : 'applicants'
 
 /** 危险操作二次确认的对话框标题 —— 账户管理与阈值修改说的是同一句话 */
 export const CONFIRM_TITLE = '二次确认'
@@ -28,4 +30,4 @@ export const NAV_ITEMS = [
   { name: 'accounts',  label: '账户管理',     permission: PERMISSION.ACCOUNT_VIEW, component: () => import('@/views/AccountView.vue') },
   { name: 'logs',      label: '日志查询',     permission: PERMISSION.LOG_VIEW,       component: () => import('@/views/LogView.vue') },
   { name: 'audits',    label: '审计查询',     permission: PERMISSION.AUDIT_VIEW,     component: () => import('@/views/AuditView.vue') },
-]
+].filter(item => useMock || item.permission !== PERMISSION.MONITOR_VIEW)

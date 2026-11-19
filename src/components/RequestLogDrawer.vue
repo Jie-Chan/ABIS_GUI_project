@@ -9,7 +9,8 @@ import { copyText } from '@/utils/clipboard'
 import { durationMs, formatDuration, requestDuration, formatLogTime, handlingStages, handlingSpan, projectRequest, responseForEvent, requestForAttempt, sortEvents } from '@/utils/log'
 
 const visible = defineModel({ type: Boolean, default: false })
-const props = defineProps({ record: { type: Object, default: null }, now: { type: Number, required: true } })
+const props = defineProps({ record: { type: Object, default: null }, now: { type: Number, required: true }, loading: Boolean, error: String })
+const emit = defineEmits(['retry'])
 const summaryRef = ref(null)
 const processRef = ref(null)
 const selectedAttemptId = ref(null)
@@ -68,6 +69,9 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
 
 <template>
   <el-drawer v-model="visible" title="请求详情" size="min(920px, 100vw)" class="request-log-drawer detail-drawer" :class="{ 'is-sync-request': record?.mode === 'sync' }" @opened="resetScroll">
+    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon>
+      <el-button link type="primary" @click="emit('retry')">重试</el-button>
+    </el-alert>
     <template v-if="record">
       <table ref="summaryRef" class="request-summary" aria-label="请求信息">
         <colgroup><col class="label-column"><col><col class="label-column"><col></colgroup>
@@ -102,6 +106,7 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
 
       </div>
     </template>
+    <el-skeleton v-else-if="loading" :rows="5" animated />
     <template #footer><el-button @click="visible = false">关闭</el-button></template>
   </el-drawer>
 </template>

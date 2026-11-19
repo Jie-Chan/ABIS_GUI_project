@@ -42,13 +42,20 @@ export function handlingStages(record) {
     ? [stage] : (stage.children || []).filter(child => child.key === 'ABIS_HANDLING'))
 }
 
-/** 入口字段只来自相应入口的接收 Event；不从候选人或迟到的 ABIS 入口回填。 */
+/** 优先使用相应入口的接收 Event，列表摘要可以直接提供入口字段。 */
 export function requestEntry(record) {
   const events = record.mode === 'sync'
     ? handlingStages(record).flatMap(stage => stage.events || [])
     : record.stages?.find(stage => stage.key === 'ADAPTER_RECEIVED')?.events || []
   const entry = sortEvents(events).find(event => event.kind === 'RECEIVED')
-  return { userId: entry?.payload?.userId ?? null, api: entry?.payload?.api || '', feature: entry?.payload?.feature || record.feature, fingerPosition: entry?.payload?.fingerPosition ?? record.fingerPosition ?? null, receivedAt: entry?.at || record.receivedAt || null }
+  const payload = entry?.payload
+  return {
+    userId: payload && Object.hasOwn(payload, 'userId') ? payload.userId ?? null : record.userId ?? null,
+    api: payload?.api || record.api || '',
+    feature: payload?.feature || record.feature,
+    fingerPosition: payload?.fingerPosition ?? record.fingerPosition ?? null,
+    receivedAt: entry?.at || record.receivedAt || null,
+  }
 }
 
 export function currentRequestStage(record) {

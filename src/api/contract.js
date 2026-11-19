@@ -4,8 +4,7 @@
  * 本文件用 JSDoc 描述每个接口的入参与返回。两个适配器
  * （adapters/mock.js 与 adapters/http.js）都必须实现这里的签名。
  *
- * ⚠ 接口路径与报文字段**尚未冻结**。
- *   建议路径见《设计方案》§8，最终以 ABIS 侧冻结结果为准。
+ * 正式 HTTP 适配器按《20261116-ABIS GUI后端接口需求》对接同步 ABIS。
  *
  * 需求出处：附录 A.1（8 条管理 API）、1.1、1.2、1.3、1.4、2.2
  */
@@ -118,7 +117,7 @@
 
 /**
  * @typedef {Object} LogRecord
- * @property {number} id
+ * @property {number|string} id
  * @property {string|null} userId 业务对象 ID，字符串保留前导零；未指定对象的 1:N 识别不回填候选人
  * @property {string} requestId 逻辑请求唯一标识，重投、调用尝试和发布重试归入同一请求
  * @property {'sync'|'async'|null} [mode] 复用现有调用方式；历史未记录时缺失或为 null，界面显示「未记录」。同步一个 ABIS_HANDLING；异步三个顶层阶段，调用阶段内嵌 ABIS_HANDLING
@@ -131,7 +130,7 @@
  * @property {'published'|'pending'|'none'|'sync'} publication 独立于业务执行结果
  * @property {string} currentStage 当前阶段或需要关注的阶段
  * @property {boolean} collectionDelayed 日志采集延迟，不改变已有证据的判定
- * @property {LogStage[]} stages 按链路逻辑顺序排列，可以在时间上重叠；响应正文存于对应发送 Event
+ * @property {LogStage[]} stages 摘要可以为空，详情按链路逻辑顺序排列；响应正文存于对应发送 Event
  * @property {string} calledAt
  * @property {string} caller
  * @property {string|null} sourceIp 已确认的原始请求发起方 IP；不回退到 MQ、适配服务或重试节点
@@ -260,6 +259,7 @@
  * @property {() => Promise<{scenario: RecaptureScenario, userId: string}>} getRecaptureScenario 仅 Mock；HTTP 适配器明确拒绝
  * @property {(scenario: RecaptureScenario) => Promise<{scenario: RecaptureScenario, userId: string}>} setRecaptureScenario 仅 Mock，切换当前会话的共享业务快照，default 恢复完整的默认快照
  * @property {(params?: LogQueryParams) => Promise<{total: number, items: LogRecord[], serverTime: string}>} listLogs serverTime 为本次响应计算使用的带时区 ISO 8601 服务端时间；未结束请求以此校准并用 performance.now() 累计
+ * @property {(requestId: string, options?: {signal?: AbortSignal}) => Promise<LogRecord>} getLog 按完整 ID 查询请求详情和原始报文
  * @property {(params?: AuditQueryParams) => Promise<{total: number, items: AuditRecord[], demoDateRange?: {start: string, end: string}}>} listAudits demoDateRange 为全部 Mock 样例的日期覆盖范围，独立于当前筛选
  * @property {(params?: LogQueryParams) => Promise<Blob>} exportLogs 所有未结束请求共用生成导出结果时的同一服务端时点；耗时单位与列表一致
  * @property {(params?: AuditQueryParams) => Promise<Blob>} exportAudits
@@ -275,7 +275,7 @@ export const API_METHODS = [
   'listApplicants', 'getApplicant', 'getUserImage',
   'getThresholds', 'updateThresholds',
   'getHealth', 'getHostResources', 'getRecaptureScenario', 'setRecaptureScenario',
-  'listLogs', 'listAudits',
+  'listLogs', 'getLog', 'listAudits',
   'exportLogs', 'exportAudits',
 ]
 

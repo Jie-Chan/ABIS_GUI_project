@@ -5,7 +5,8 @@
  *   需求附录 A.2 要求权限在 ABIS 侧强制校验。
  */
 import { createRouter, createWebHistory } from 'vue-router'
-import { NAV_ITEMS } from '@/constants/nav'
+import { HOME_ROUTE, NAV_ITEMS } from '@/constants/nav'
+import { useMock } from '@/api/config'
 import { useAuthStore } from '@/stores/auth'
 import { PERMISSION } from '@/constants/roles'
 
@@ -19,19 +20,19 @@ const routes = [
   {
     path: '/',
     component: () => import('@/layouts/AdminLayout.vue'),
-    redirect: '/monitor',
+    redirect: `/${HOME_ROUTE}`,
     children: [...NAV_ITEMS.map(({ name, label, permission, component }) => ({
       path: name,
       name,
       component,
       meta: { title: label, permission },
-    })), ...(import.meta.env.VITE_USE_MOCK !== 'false' ? [{
+    })), ...(useMock ? [{
       path: 'acceptance/recapture', name: 'recapture-acceptance',
       component: () => import('@/views/RecaptureAcceptanceView.vue'),
       meta: { title: '重采验收', permission: PERMISSION.APPLICANT_VIEW },
     }] : [])],
   },
-  { path: '/:pathMatch(.*)*', redirect: '/monitor' },
+  { path: '/:pathMatch(.*)*', redirect: `/${HOME_ROUTE}` },
 ]
 
 const router = createRouter({
@@ -51,9 +52,8 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  // 无权限时退回监控页（所有角色都有该权限）
   if (to.meta.permission && !auth.hasPermission(to.meta.permission)) {
-    return { name: 'monitor' }
+    return { name: HOME_ROUTE }
   }
 
   return true

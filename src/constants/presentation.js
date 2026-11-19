@@ -1,6 +1,7 @@
 // 展示元信息；不参与接口选择、路由或权限判断。
-// 数据来源的判断须与 src/api/index.js 的默认 Mock 规则一致。
-export const isMockPreview = import.meta.env.VITE_USE_MOCK !== 'false'
+import { useMock } from '@/api/config'
+
+export const isMockPreview = useMock
 export const dataSourceLabel = isMockPreview ? 'Mock 演示数据' : 'HTTP 接口数据'
 export const dataSourceNote = isMockPreview
   ? '当前为 Mock 演示，所有状态和操作均使用模拟数据。'

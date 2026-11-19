@@ -5,11 +5,10 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/api'
+import { TOKEN_KEY } from '@/api/config'
 import { hasPermission as checkPermission } from '@/constants/roles'
 import { useNavigationStore } from '@/stores/navigation'
 import { useApplicantListStore } from '@/stores/applicants'
-
-const TOKEN_KEY = 'abis_console_token'
 
 export const useAuthStore = defineStore('auth', () => {
   const account = ref(null)
@@ -50,7 +49,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function refreshAccount() {
+    const currentToken = token.value
     const session = await api.getSession()
+    if (token.value !== currentToken) return
     if (!session?.account) throw new Error('登录状态已失效，请重新登录')
     account.value = session.account
   }
@@ -58,7 +59,12 @@ export const useAuthStore = defineStore('auth', () => {
   let restoring
   async function restoreSession() {
     if (isLoggedIn.value || !token.value) return
-    if (!restoring) restoring = refreshAccount().catch(() => clearSession()).finally(() => { restoring = null })
+    if (!restoring) {
+      const restoringToken = token.value
+      restoring = refreshAccount().catch(() => {
+        if (token.value === restoringToken) clearSession()
+      }).finally(() => { restoring = null })
+    }
     await restoring
   }
 

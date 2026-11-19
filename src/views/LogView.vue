@@ -10,6 +10,7 @@ import QueryDateRange from '@/components/QueryDateRange.vue'
 import { useAppliedQuery } from '@/composables/useAppliedQuery'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
+import { useMock } from '@/api/config'
 import UiIcon from '@/components/UiIcon.vue'
 import RequestLogDrawer from '@/components/RequestLogDrawer.vue'
 import { requestDuration, formatLogTime, projectRequest, isRequestComplete } from '@/utils/log'
@@ -32,6 +33,9 @@ const exporting = ref(false)
 const now = ref(NaN)
 const detailVisible = ref(false)
 const detail = ref(null)
+const detailLoading = ref(false)
+const detailError = ref('')
+let detailRequestId, detailRequest
 let clockTimer, refreshTimer
 let serverEpoch = NaN, receivedMonotonic = 0, clockRunning = false
 let calibrationPending = false
@@ -74,6 +78,7 @@ if (restored?.query && restored.query.pageSize !== initialQuery.pageSize) initia
 const { query, appliedQuery, timeRange, rows, total, metadata, loading, refreshing, error, load, refresh, search, resetQuery: resetAppliedQuery, changePage, changePageSize } = useAppliedQuery({
   initialQuery,
   async fetchPage(params) {
+    if (!useMock) return api.listLogs(params)
     // 已打开的详情可在翻页后继续读取，沿用列表接口而不改变当前查询。
     const requestId = detailVisible.value ? detail.value?.requestId : null
     const [page, selected] = await Promise.all([
@@ -92,9 +97,9 @@ watch(metadata, page => {
   receivedMonotonic = performance.now()
   now.value = serverEpoch
   clockRunning = Number.isFinite(serverEpoch) && !document.hidden && navigator.onLine !== false && !calibrationPending
-  if (!Number.isFinite(serverEpoch)) error.value = '日志数据暂未更新：缺少有效的服务端时间'
+  if (!Number.isFinite(serverEpoch) && hasUnfinished.value) error.value = '日志数据暂未更新：缺少有效的服务端时间'
   else if (navigator.onLine === false) error.value = '日志数据暂未更新：网络连接已断开'
-  if (detailVisible.value && detail.value) {
+  if (useMock && detailVisible.value && detail.value) {
     const selected = page.detailRequestId === detail.value.requestId ? page.detailItem : null
     const updated = selected || rows.value.find(row => row.requestId === detail.value.requestId)
     if (updated) detail.value = projectRequest(updated)
@@ -121,7 +126,8 @@ async function refreshLive(force = false) {
   }
   if (!force && !calibrationPending && !hasUnfinished.value && !error.value) return
   calibrationPending = false
-  await refresh()
+  const refreshDetail = !useMock && detailVisible.value && detail.value && !isRequestComplete(detail.value)
+  await Promise.all([refresh(), refreshDetail ? loadDetail(true) : null])
 }
 function resumeLive() {
   pauseClock()
@@ -146,7 +152,7 @@ const narrowMedia = window.matchMedia('(max-width:767px)')
 const compactDesktop = ref(compactMedia.matches)
 const narrowTable = ref(narrowMedia.matches)
 const updateCompact = () => { compactDesktop.value = compactMedia.matches; narrowTable.value = narrowMedia.matches }
-const additionalCount = computed(() => (compactDesktop.value ? ['api', 'feature'] : ['api', 'feature', 'result', 'publication']).filter(key => appliedQuery.value?.[key]).length)
+const additionalCount = computed(() => (compactDesktop.value ? ['api', 'feature'] : ['api', 'feature', 'result', ...(useMock ? ['publication'] : [])]).filter(key => appliedQuery.value?.[key]).length)
 async function resetQuery() {
   moreFilters.value = false
   await resetAppliedQuery({ ...emptyQuery(), pageSize: appliedQuery.value?.pageSize || navigation.getPageSize('logs'), userId: '', requestId: '', requestIds: [] })
@@ -182,16 +188,42 @@ const columns = computed(() => {
     : compactDesktop.value
     ? ['requestId', 'receivedAt', 'result', 'publication', 'userId', 'api', 'sourceIp', 'duration']
     : ['requestId', 'userId', 'api', 'receivedAt', 'sourceIp', 'result', 'publication', 'duration']
-  return order.map(key => ({ key, ...all[key] }))
+  return order.filter(key => useMock || key !== 'publication').map(key => ({ key, ...all[key] }))
 })
 
 const resultTagType = LOG_RESULT_TAG_TYPE
 const resultLabel = LOG_RESULT_LABEL
 
-function openDetail(row) {
-  detail.value = row
-  detailVisible.value = true
+async function loadDetail(background = false) {
+  if (background && detailRequest) return
+  detailRequest?.abort()
+  const request = new AbortController()
+  detailRequest = request
+  detailLoading.value = !background
+  if (!background) detailError.value = ''
+  try {
+    const record = await api.getLog(detailRequestId, { signal: request.signal })
+    if (request.signal.aborted) return
+    detail.value = record
+    detailError.value = ''
+  } catch (e) {
+    if (!request.signal.aborted) detailError.value = e.message || '读取请求详情失败，请重试'
+  } finally {
+    if (detailRequest === request) {
+      detailRequest = null
+      detailLoading.value = false
+    }
+  }
 }
+
+function openDetail(row) {
+  detailRequestId = row.requestId
+  detail.value = useMock ? row : null
+  detailVisible.value = true
+  if (!useMock) loadDetail()
+}
+
+watch(detailVisible, visible => { if (!visible) detailRequest?.abort() })
 
 async function handleExport() {
   exporting.value = true
@@ -231,6 +263,7 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   active = false
+  detailRequest?.abort()
   clearInterval(clockTimer)
   clearInterval(refreshTimer)
   document.removeEventListener('visibilitychange', visibilityChanged)
@@ -292,7 +325,7 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
             <el-option v-for="r in LOG_RESULTS" :key="r.key" :label="r.label" :value="r.key" />
           </el-select>
         </el-form-item>
-        <el-form-item label="响应发布状态" class="log-publication-filter">
+        <el-form-item v-if="useMock" label="响应发布状态" class="log-publication-filter">
           <el-select v-model="query.publication" clearable placeholder="全部">
             <el-option v-for="key in ['published', 'pending', 'none']" :key="key" :value="key" :label="PUBLICATION_LABEL[key]" />
           </el-select>
@@ -336,7 +369,7 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
 
     </el-card>
 
-    <RequestLogDrawer v-model="detailVisible" :record="detail" :now="now" />
+    <RequestLogDrawer v-model="detailVisible" :record="detail" :now="now" :loading="detailLoading" :error="detailError" @retry="loadDetail()" />
   </div>
 </template>
 
