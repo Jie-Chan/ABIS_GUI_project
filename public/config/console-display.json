@@ -1,0 +1,21 @@
+{
+  "lists": {
+    "logs": {
+      "defaultPageSize": 20,
+      "defaultSort": { "sortBy": "receivedAt", "sortOrder": "descending" }
+    },
+    "audits": {
+      "defaultPageSize": 20,
+      "defaultSort": { "sortBy": "operatedAt", "sortOrder": "descending" },
+      "dateTimeFormat": "YYYY-MM-DD HH:mm:ss"
+    },
+    "accounts": {
+      "defaultPageSize": 20
+    }
+  },
+  "logImagePreview": {
+    "width": 900,
+    "maxImageHeight": 640
+  },
+  "timeRangeShortcuts": ["lastHour", "today", "last7Days"]
+}

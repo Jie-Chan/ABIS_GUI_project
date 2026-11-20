@@ -11,6 +11,7 @@ import { optionalAccountFields } from '@/utils/account'
 import { CONFIRM_TITLE } from '@/constants/nav'
 import { useRecordsTable } from '@/composables/useRecordsTable'
 import RecordsFooter from '@/components/RecordsFooter.vue'
+import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 
 const auth = useAuthStore()
 const navigation = useNavigationStore()
@@ -22,7 +23,7 @@ const error = ref('')
 const rows = ref([])
 const { tableRef, tableMaxHeight } = useRecordsTable(rows)
 const total = ref(0)
-const query = ref({ page: 1, pageSize: navigation.getPageSize('accounts'), keyword: '' })
+const query = ref({ page: 1, pageSize: navigation.getPageSize('accounts', consoleDisplayConfig.lists.accounts.defaultPageSize), keyword: '' })
 const appliedQuery = ref(null)
 let requestSequence = 0
 onBeforeUnmount(() => { requestSequence++ })

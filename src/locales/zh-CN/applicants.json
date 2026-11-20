@@ -1,0 +1,23 @@
+{
+  "hands": {
+    "left": "左手",
+    "right": "右手"
+  },
+  "fingerPositions": {
+    "left_thumb": { "label": "左手拇指", "shortLabel": "拇指" },
+    "left_index": { "label": "左手食指", "shortLabel": "食指" },
+    "left_middle": { "label": "左手中指", "shortLabel": "中指" },
+    "left_ring": { "label": "左手无名指", "shortLabel": "无名指" },
+    "left_little": { "label": "左手小指", "shortLabel": "小指" },
+    "right_thumb": { "label": "右手拇指", "shortLabel": "拇指" },
+    "right_index": { "label": "右手食指", "shortLabel": "食指" },
+    "right_middle": { "label": "右手中指", "shortLabel": "中指" },
+    "right_ring": { "label": "右手无名指", "shortLabel": "无名指" },
+    "right_little": { "label": "右手小指", "shortLabel": "小指" }
+  },
+  "unknownFinger": "指位未标注",
+  "changeOperations": {
+    "enroll": "注册",
+    "delete": "删除"
+  }
+}

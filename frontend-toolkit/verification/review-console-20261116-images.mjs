@@ -36,7 +36,7 @@ async function openPerson(id) {
   await person.waitFor(); await loaded(); await page.waitForFunction(() => Math.abs(document.querySelector('.applicant-drawer').getBoundingClientRect().right - innerWidth) < 1); await paint()
 }
 async function openLog(id) {
-  await page.locator('.request-table .el-table__row').filter({ hasText: id }).getByRole('button', { name: '详情', exact: true }).click()
+  await page.locator('.request-table .el-table__row').filter({ hasText: id }).getByRole('button', { name: '查看详情', exact: true }).click()
   await log.waitFor(); await page.waitForFunction(() => Math.abs(document.querySelector('.request-log-drawer').getBoundingClientRect().right - innerWidth) < 1)
 }
 async function images() {

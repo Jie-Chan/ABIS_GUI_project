@@ -123,6 +123,10 @@ function logRecord(record) {
   return {
     ...record,
     id: record.requestId,
+    api: record.api === 'register' ? 'enrollment' : record.api,
+    feature: record.feature ?? record.modality,
+    ...(!Object.hasOwn(record, 'responseSentAt') && Object.hasOwn(record, 'responsedAt')
+      ? { responseSentAt: record.responsedAt } : {}),
     mode: 'sync',
     publication: 'sync',
     confirmedDurationMs: record.confirmedDurationMs ?? record.costMs ?? null,
@@ -179,7 +183,14 @@ export default {
   async getApplicant(userId) {
     const detail = await get(`/applicants/${encodeURIComponent(userId)}`)
     if (detail.userId !== userId) throw new Error('申请人详情的 ID 与所选申请人不一致')
+    delete detail.changes
     return applicantDetailRecord(detail)
+  },
+  async getApplicantChanges(userId, { signal } = {}) {
+    const { changes } = await get(`/applicants/${encodeURIComponent(userId)}/changes`, undefined, signal)
+    if (!Array.isArray(changes)) throw new Error('入库变更响应缺少有效的 changes')
+    if (changes.some(change => change?.userId !== userId)) throw new Error('入库变更记录的申请人 ID 与所选申请人不一致')
+    return changes
   },
   getUserImage,
 

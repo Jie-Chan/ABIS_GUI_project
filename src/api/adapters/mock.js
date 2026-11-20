@@ -74,6 +74,18 @@ function currentAccount() {
   return account
 }
 
+async function readApplicant(userId) {
+  await delay()
+  if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new Error('没有申请人查看权限')
+  const person = applicants.find(item => item.userId === userId)
+  if (!person) throw new Error('申请人不存在或已不在库中')
+  return person
+}
+
+function copyApplicantChanges(person) {
+  return person.changes.map(change => ({ ...change, requestIds: [...change.requestIds] }))
+}
+
 function managedAccount(id) {
   const actor = currentAccount()
   if (!hasPermission(actor.role, PERMISSION.ACCOUNT_MANAGE)) throw new Error('没有账户管理权限')
@@ -293,11 +305,12 @@ export default {
   },
 
   async getApplicant(userId) {
-    await delay()
-    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new Error('没有申请人查看权限')
-    const person = applicants.find(item => item.userId === userId)
-    if (!person) throw new Error('申请人不存在或已不在库中')
-    return { ...person, records: person.records.map(record => ({ ...record })), changes: person.changes.map(change => ({ ...change, requestIds: [...change.requestIds] })) }
+    const person = await readApplicant(userId)
+    return { ...person, records: person.records.map(record => ({ ...record })), changes: copyApplicantChanges(person) }
+  },
+
+  async getApplicantChanges(userId) {
+    return copyApplicantChanges(await readApplicant(userId))
   },
 
   // 模拟 GUI 后端查询当前 PostgreSQL 入库记录，再返回 MinIO 图像链接。

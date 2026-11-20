@@ -15,8 +15,8 @@ import { emptyApplicantQuery, useApplicantListStore } from '@/stores/applicants'
 import { useNavigationStore } from '@/stores/navigation'
 import { createDisplayDateTimeFormatter } from '@/utils/datetime'
 import { loadApplicantDisplayConfig } from '@/utils/applicantDisplay'
+import { t } from '@/locales'
 
-const appliedUserId = ref('')
 const router = useRouter()
 const listStore = useApplicantListStore()
 const navigation = useNavigationStore()
@@ -48,7 +48,7 @@ async function load(params = draftQuery()) {
   try {
     const result = await api.listApplicants(snapshot)
     if (sequence !== listSequence) return
-    rows.value = result.items; total.value = result.total; appliedUserId.value = snapshot.userId
+    rows.value = result.items; total.value = result.total
     appliedQuery.value = snapshot
     query.value.page = snapshot.page; query.value.pageSize = snapshot.pageSize
     query.value.sortBy = snapshot.sortBy; query.value.sortOrder = snapshot.sortOrder
@@ -91,7 +91,6 @@ async function openDetail(userId, restoring = false) {
   finally { if (sequence === detailSequence) detailLoading.value = false }
 }
 function closeDetail() { listStore.detailContext.restore = false; ++detailSequence; detail.value = null; detailError.value = ''; detailLoading.value = false }
-function viewEmptyLogs() { return router.push({ name: 'logs', query: { userId: appliedUserId.value } }) }
 function viewChangeLogs(change) { return router.push({ name: 'logs', query: { userId: change.userId, requestId: change.requestId, returnTo: 'applicants' } }) }
 async function restoreDetailPosition() {
   const context = listStore.detailContext
@@ -134,25 +133,26 @@ onBeforeUnmount(() => { ++listSequence; ++detailSequence })
       <el-form :inline="true" class="applicant-filters query-filters" @submit.prevent="search">
         <el-form-item label="申请人 ID" class="applicant-id-filter"><el-input v-model.trim="query.userId" clearable placeholder="输入完整申请人 ID" @keyup.enter="search"><template #prefix><UiIcon name="search" :size="16" /></template></el-input></el-form-item>
         <el-form-item label="首次注册" class="enrollment-range"><QueryDateRange v-model="timeRange" /></el-form-item>
-        <el-form-item class="query-actions"><el-button type="primary" :disabled="!displayConfig" @click="search"><UiIcon name="search" :size="16" />查询</el-button><el-button :disabled="!displayConfig" @click="reset">重置</el-button></el-form-item>
+        <el-form-item class="query-actions">
+          <el-button type="primary" :disabled="!displayConfig" @click="search"><UiIcon name="search" :size="16" />{{ t('common.search') }}</el-button>
+          <el-button :disabled="!displayConfig" @click="reset">{{ t('common.reset') }}</el-button>
+        </el-form-item>
       </el-form>
       </QueryPanel>
       <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="userId" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配的申请人'" :default-sort="{ prop: appliedQuery?.sortBy || query.sortBy, order: appliedQuery?.sortOrder || query.sortOrder }" border @sort-change="changeSort">
-        <template #empty><div class="applicant-empty"><span>{{ error ? '查询失败，请重试' : '暂无匹配的申请人' }}</span><el-button v-if="!error && appliedUserId" link type="primary" @click="viewEmptyLogs">按此 ID 查看请求日志</el-button></div></template>
         <el-table-column prop="userId" label="申请人 ID" min-width="105"><template #default="{ row }"><span class="applicant-id">{{ row.userId }}</span></template></el-table-column>
         <el-table-column label="人脸" width="80"><template #default="{ row }"><ApplicantListImages :records="row.records" feature="face" /></template></el-table-column>
         <el-table-column label="指纹" min-width="360"><template #default="{ row }"><ApplicantListImages :records="row.records" feature="finger" /></template></el-table-column>
         <el-table-column prop="enrolledAt" label="首次注册" min-width="190" sortable="custom"><template #default="{ row }">{{ displayTime(row.enrolledAt) }}</template></el-table-column>
         <el-table-column prop="updatedAt" label="更新时间" min-width="190" sortable="custom"><template #default="{ row }">{{ displayTime(row.updatedAt) }}</template></el-table-column>
-        <el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openDetail(row.userId)">查看详情</el-button></template></el-table-column>
+        <el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openDetail(row.userId)">{{ t('common.detail') }}</el-button></template></el-table-column>
       </el-table>
       <RecordsFooter :current-page="appliedQuery?.page || 1" :page-size="appliedQuery?.pageSize || initialPageSize" :total="total" @update:current-page="changePage" @update:page-size="changePageSize" />
     </el-card>
-    <ApplicantDetailDrawer v-model="drawerVisible" :detail="detail" :loading="detailLoading" :error="detailError" :format-time="displayTime" :image-preview="displayConfig?.imagePreview" @closed="closeDetail" @retry="openDetail(selectedUserId)" @change-log="viewChangeLogs" @opened="restoreDetailPosition" v-model:active-tab="listStore.detailContext.tab" />
+    <ApplicantDetailDrawer v-model="drawerVisible" :detail="detail" :loading="detailLoading" :error="detailError" :format-time="displayTime" :image-preview="displayConfig?.imagePreview" @closed="closeDetail" @retry="openDetail(selectedUserId)" @change-log="viewChangeLogs" @opened="restoreDetailPosition" @changes-loaded="restoreDetailPosition" v-model:active-tab="listStore.detailContext.tab" />
   </div>
 </template>
 <style scoped>
-.applicant-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px; line-height: 1.8; }
 .query-error { margin-bottom: 12px; }
 .applicant-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 0; }.applicant-filters > .el-form-item { width: 220px; margin: 0; }.applicant-filters > .enrollment-range { width: 410px; }.applicant-filters > .query-actions { width: auto; }.applicant-filters :deep(.el-form-item__label) { white-space: nowrap; }.applicant-filters :deep(.el-form-item__content) { min-width: 0; flex: 1; }
 .applicant-filters :deep(.el-select),.applicant-filters :deep(.el-date-editor) { width: 100%; }

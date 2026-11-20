@@ -1,13 +1,21 @@
+import { t } from '@/locales'
+
+export const FINGER_HANDS = ['left', 'right']
+
 export const FINGER_POSITIONS = [
-  { key: 'left_thumb', label: '左手拇指', hand: '左手' },
-  { key: 'left_index', label: '左手食指', hand: '左手' },
-  { key: 'left_middle', label: '左手中指', hand: '左手' },
-  { key: 'left_ring', label: '左手无名指', hand: '左手' },
-  { key: 'left_little', label: '左手小指', hand: '左手' },
-  { key: 'right_thumb', label: '右手拇指', hand: '右手' },
-  { key: 'right_index', label: '右手食指', hand: '右手' },
-  { key: 'right_middle', label: '右手中指', hand: '右手' },
-  { key: 'right_ring', label: '右手无名指', hand: '右手' },
-  { key: 'right_little', label: '右手小指', hand: '右手' },
+  { key: 'left_thumb', hand: 'left' },
+  { key: 'left_index', hand: 'left' },
+  { key: 'left_middle', hand: 'left' },
+  { key: 'left_ring', hand: 'left' },
+  { key: 'left_little', hand: 'left' },
+  { key: 'right_thumb', hand: 'right' },
+  { key: 'right_index', hand: 'right' },
+  { key: 'right_middle', hand: 'right' },
+  { key: 'right_ring', hand: 'right' },
+  { key: 'right_little', hand: 'right' },
 ]
-export const fingerLabel = key => FINGER_POSITIONS.find(position => position.key === key)?.label || '指位未标注'
+
+export function fingerLabel(key, form = 'label') {
+  if (!FINGER_POSITIONS.some(position => position.key === key)) return t('applicants.unknownFinger')
+  return t(`applicants.fingerPositions.${key}.${form}`)
+}

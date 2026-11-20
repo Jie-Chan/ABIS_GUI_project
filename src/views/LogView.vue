@@ -14,6 +14,8 @@ import { useMock } from '@/api/config'
 import UiIcon from '@/components/UiIcon.vue'
 import RequestLogDrawer from '@/components/RequestLogDrawer.vue'
 import { requestDuration, formatLogTime, projectRequest, isRequestComplete } from '@/utils/log'
+import { consoleDisplayConfig } from '@/utils/consoleDisplay'
+import { t } from '@/locales'
 import {
   downloadBlob,
   timestampedName,
@@ -49,6 +51,7 @@ const route = useRoute()
 const router = useRouter()
 const applicants = useApplicantListStore()
 const navigation = useNavigationStore()
+const logListConfig = consoleDisplayConfig.lists.logs
 const canReturnToApplicant = computed(() => route.query.returnTo === 'applicants' && applicants.detailContext.restore && !!applicants.detailContext.userId)
 function routeUserId() {
   const value = Array.isArray(route.query.userId) ? route.query.userId[0] : route.query.userId
@@ -58,7 +61,7 @@ function routeRequestIds() { const value = route.query.requestIds; return [...ne
 function routeRequestId() { const value = route.query.requestId; return typeof value === 'string' ? value.trim() : '' }
 const emptyQuery = (userId = '') => ({
   page: 1,
-  pageSize: navigation.getPageSize('logs'),
+  pageSize: navigation.getPageSize('logs', logListConfig.defaultPageSize),
   startTime: '',
   endTime: '',
   userId,
@@ -67,13 +70,12 @@ const emptyQuery = (userId = '') => ({
   feature: '',
   result: '',
   publication: '',
-  sortBy: 'receivedAt',
-  sortOrder: 'descending',
+  ...logListConfig.defaultSort,
   requestIds: routeRequestIds(),
 })
 const hasRouteQuery = () => !!(routeUserId() || routeRequestId() || routeRequestIds().length)
 const restored = !hasRouteQuery() && navigation.logs
-const initialQuery = restored?.query ? { ...restored.query, pageSize: navigation.getPageSize('logs'), requestIds: [...restored.query.requestIds] } : emptyQuery(routeUserId())
+const initialQuery = restored?.query ? { ...restored.query, pageSize: navigation.getPageSize('logs', logListConfig.defaultPageSize), requestIds: [...restored.query.requestIds] } : emptyQuery(routeUserId())
 if (restored?.query && restored.query.pageSize !== initialQuery.pageSize) initialQuery.page = 1
 const { query, appliedQuery, timeRange, rows, total, metadata, loading, refreshing, error, load, refresh, search, resetQuery: resetAppliedQuery, changePage, changePageSize } = useAppliedQuery({
   initialQuery,
@@ -155,7 +157,8 @@ const updateCompact = () => { compactDesktop.value = compactMedia.matches; narro
 const additionalCount = computed(() => (compactDesktop.value ? ['api', 'feature'] : ['api', 'feature', 'result', ...(useMock ? ['publication'] : [])]).filter(key => appliedQuery.value?.[key]).length)
 async function resetQuery() {
   moreFilters.value = false
-  await resetAppliedQuery({ ...emptyQuery(), pageSize: appliedQuery.value?.pageSize || navigation.getPageSize('logs'), userId: '', requestId: '', requestIds: [] })
+  const defaults = emptyQuery()
+  await resetAppliedQuery({ ...defaults, pageSize: appliedQuery.value?.pageSize || defaults.pageSize, userId: '', requestId: '', requestIds: [] })
 }
 async function changeSort({ order }) {
   if (!appliedQuery.value) return
@@ -350,9 +353,9 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
             <template v-else-if="column.key === 'duration'"><span class="duration-value">{{ requestDuration(row, now).text }}</span></template>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="64" fixed="right">
+        <el-table-column label="操作" width="88" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click.stop="openDetail(row)">详情</el-button>
+            <el-button link type="primary" @click.stop="openDetail(row)">{{ t('common.detail') }}</el-button>
           </template>
         </el-table-column>
       </el-table>

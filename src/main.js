@@ -9,6 +9,7 @@ import App from './App.vue'
 import router from './router'
 import { SESSION_EXPIRED_EVENT, useMock } from './api/config'
 import { useAuthStore } from './stores/auth'
+import { loadConsoleDisplayConfig } from './utils/consoleDisplay'
 
 const app = createApp(App)
 
@@ -26,4 +27,4 @@ if (!useMock) {
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 
-app.mount('#app')
+loadConsoleDisplayConfig().then(() => app.mount('#app'))

@@ -41,7 +41,23 @@ try {
     await go(path)
     assert.equal(await page.locator('.records-page .el-card__header').count(), 0)
     assert.ok((await page.locator('.el-table').boundingBox()).y <= (path === '/logs' ? 430 : 350))
-    await page.locator('.el-date-editor input').first().click()
+    const rangeInputs = page.locator('.el-date-editor .el-range-input')
+    await rangeInputs.first().click()
+    const panel = page.locator('.query-date-popper .el-date-range-picker').filter({ visible: true })
+    const day = panel.locator('.is-left .el-date-table td.available').filter({ hasText: /^15$/ })
+    await day.click()
+    assert.equal(await panel.locator('.el-date-table:visible').count(), 2)
+    const times = panel.locator('.el-date-range-picker__time-header input')
+    for (const [time, value] of [[times.nth(1), '08:09:10'], [times.nth(3), '18:19:20']]) {
+      await time.click()
+      await time.fill(value)
+      await time.press('Tab')
+    }
+    await day.click()
+    await panel.locator('.el-picker-panel__footer').getByRole('button', { name: '确定', exact: true }).click()
+    assert.match(await rangeInputs.first().inputValue(), / 08:09:10$/)
+    assert.match(await rangeInputs.last().inputValue(), / 18:19:20$/)
+    await rangeInputs.first().click()
     await button('最近一小时').click()
     await page.evaluate(async method => {
       const api = (await import('/src/api/index.js')).default

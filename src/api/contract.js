@@ -31,8 +31,19 @@
  * @property {number} fingerCount 当前指纹记录数
  * @property {string} enrolledAt 首次人脸注册成功时间，整人重采保留历史值
  * @property {string|null} updatedAt 首次采集之后最近一次成功注册或删除；仅首次采集时为 null
- * @property {Array<{changeId:string,userId:string,operation:string,feature:string,effectiveAt:string,fingerCount:number|null,requestId:string,requestIds:string[]}>} [changes] 已生效入库变更；requestId 精确定位本次请求，requestIds 仅含自身用于兼容
+ * @property {EnrollmentChange[]} [changes] Mock 详情随附的入库变更
  * @property {EnrollmentRecord[]} [records] 列表记录用于显示缩略图，详情记录用于显示当前入库原图和质量分
+ */
+
+/**
+ * @typedef {Object} EnrollmentChange
+ * @property {string} userId
+ * @property {string} requestId 可用于定位本次操作的请求日志
+ * @property {'face'|'finger'} feature
+ * @property {string} operation 后端返回操作键，Mock 样例使用中文
+ * @property {string} effectiveAt
+ * @property {string} [changeId] Mock 样例的变更标识
+ * @property {string[]} [requestIds] Mock 样例的关联请求
  */
 
 /**
@@ -130,7 +141,9 @@
  * @property {'published'|'pending'|'none'|'sync'} publication 独立于业务执行结果
  * @property {string} currentStage 当前阶段或需要关注的阶段
  * @property {boolean} collectionDelayed 日志采集延迟，不改变已有证据的判定
- * @property {LogStage[]} stages 摘要可以为空，详情按链路逻辑顺序排列；响应正文存于对应发送 Event
+ * @property {LogStage[]} stages 摘要可以为空，详情按链路逻辑顺序排列
+ * @property {unknown} [requestBody] 同步详情直接返回的请求正文
+ * @property {unknown} [responseBody] 同步详情直接返回的响应正文
  * @property {string} calledAt
  * @property {string} caller
  * @property {string|null} sourceIp 已确认的原始请求发起方 IP；不回退到 MQ、适配服务或重试节点
@@ -247,6 +260,7 @@
  * @property {(params?: PageParams & {keyword?: string}) => Promise<{total: number, items: Account[]}>} listAccounts
  * @property {(params?: ApplicantQueryParams) => Promise<{total: number, items: Applicant[]}>} listApplicants 当前库内按 userId 去重的人员，不能从调用日志推算
  * @property {(userId: string) => Promise<Applicant & {records: EnrollmentRecord[]}>} getApplicant
+ * @property {(userId: string, options?: {signal?: AbortSignal}) => Promise<EnrollmentChange[]>} getApplicantChanges 查询已生效的入库变更
  * @property {(query: {userId: string, feature: 'face'|'finger', fingerPosition?: string|null}) => Promise<{userId: string, feature: string, fingerPosition: string|null, status: 'available'|'missing'|'deleted', recordId?: string|null, imageUrl: string|null}>} getUserImage 按当前有效入库记录查询图像；仅明确删除时返回 deleted，临时读取失败抛错。真实 GUI 后端取图接口待对接。
  * @property {(payload: {username: string, displayName: string, role: 'admin'|'operator', phone?: string, email?: string, remark?: string}) => Promise<Account & {initialPassword?: string}>} createAccount
  * @property {(id: number, payload: Partial<Account>) => Promise<Account>} updateAccount
@@ -272,7 +286,7 @@
 export const API_METHODS = [
   'login', 'logout', 'getSession', 'changePassword',
   'listAccounts', 'createAccount', 'updateAccount', 'deleteAccount', 'resetPassword',
-  'listApplicants', 'getApplicant', 'getUserImage',
+  'listApplicants', 'getApplicant', 'getApplicantChanges', 'getUserImage',
   'getThresholds', 'updateThresholds',
   'getHealth', 'getHostResources', 'getRecaptureScenario', 'setRecaptureScenario',
   'listLogs', 'getLog', 'listAudits',

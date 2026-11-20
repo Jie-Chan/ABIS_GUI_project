@@ -1,14 +1,25 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import EnrollmentImage from '@/components/EnrollmentImage.vue'
-import { FINGER_POSITIONS } from '@/constants/applicant'
+import { FINGER_HANDS, FINGER_POSITIONS, fingerLabel } from '@/constants/applicant'
 import { latestEnrollmentRecord } from '@/utils/applicant'
+import { t } from '@/locales'
 const props = defineProps({ records: { type: Array, default: () => [] }, feature: { type: String, required: true } })
 const failedImages = ref(new Set())
 watch(() => props.records, () => { failedImages.value = new Set() })
 const recordState = record => !record ? '未入库' : !record.imageUrl || failedImages.value.has(record.imageUrl) ? '图像不可用' : '已入库'
 const face = computed(() => latestEnrollmentRecord(props.records.filter(record => record.feature === 'face')))
-const hands = computed(() => ['左手', '右手'].map(hand => ({ hand, slots: FINGER_POSITIONS.filter(position => position.hand === hand).map(position => ({ ...position, record: latestEnrollmentRecord(props.records.filter(record => record.feature === 'finger' && record.fingerPosition === position.key)) })) })))
+const hands = computed(() => FINGER_HANDS.map(key => ({
+  key,
+  label: t(`applicants.hands.${key}`),
+  slots: FINGER_POSITIONS.filter(position => position.hand === key).map(position => ({
+    ...position,
+    label: fingerLabel(position.key),
+    record: latestEnrollmentRecord(props.records.filter(record => (
+      record.feature === 'finger' && record.fingerPosition === position.key
+    ))),
+  })),
+})))
 </script>
 <template>
   <div v-if="feature === 'face'" class="list-face">
@@ -16,7 +27,7 @@ const hands = computed(() => ['左手', '右手'].map(hand => ({ hand, slots: FI
     <span v-else class="face-placeholder" role="img" aria-label="人脸：未入库">—</span>
   </div>
   <div v-else class="finger-group"><div class="list-fingers" aria-label="当前有效十指图像">
-    <div v-for="hand in hands" :key="hand.hand" class="hand-strip" :aria-label="hand.hand">
+    <div v-for="hand in hands" :key="hand.key" class="hand-strip" :aria-label="hand.label">
       <div v-for="slot in hand.slots" :key="slot.key" class="list-finger" :data-finger="slot.key" :title="`${slot.label} · ${recordState(slot.record)}`">
         <EnrollmentImage v-if="slot.record" :record="slot.record" :show-quality="false" :interactive="false" @unavailable="url => failedImages.add(url)" />
         <span v-else class="finger-placeholder" :aria-label="`${slot.label}：未入库`">—</span>

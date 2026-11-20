@@ -1,12 +1,14 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { beszelHostResourcesPlugin, loadBeszelConfig } from './server/beszelHostResources.js'
+import { elementPlusDateRangeTimeFix } from './server/elementPlusDateRange.js'
 
-export default defineConfig(({ command, mode }) => {
-  const plugins = [vue()]
+export default defineConfig(async ({ command, mode }) => {
+  const plugins = [vue(), elementPlusDateRangeTimeFix()]
+  const useMock = mode !== 'integration' && loadEnv(mode, process.cwd(), 'VITE_USE_MOCK').VITE_USE_MOCK !== 'false'
   let proxy
-  if (command === 'serve' && mode === 'demo') {
+  if (command === 'serve' && mode === 'demo' && useMock) {
+    const { beszelHostResourcesPlugin, loadBeszelConfig } = await import('./server/beszelHostResources.js')
     const config = loadBeszelConfig(new URL('./config/beszel.json', import.meta.url))
     plugins.push(beszelHostResourcesPlugin(config, loadEnv(mode, process.cwd(), config.envNames)))
   }
@@ -21,8 +23,12 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     plugins,
+    optimizeDeps: { rolldownOptions: { plugins: [elementPlusDateRangeTimeFix()] } },
     resolve: {
-      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+        '@api-adapter': fileURLToPath(new URL(useMock ? './src/api/adapters/mock.js' : './src/api/adapters/http.js', import.meta.url)),
+      },
     },
     server: {
       port: 5173,

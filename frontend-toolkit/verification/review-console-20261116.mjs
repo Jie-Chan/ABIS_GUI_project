@@ -44,7 +44,7 @@ const preview = page.getByRole('dialog', { name: '入库图像详情', exact: tr
 const confirmation = () => page.locator('.el-message-box:visible')
 async function closeDrawer(drawer) { await drawer.locator('.el-drawer__close-btn').click(); await drawer.waitFor({ state: 'hidden' }) }
 async function openLog(id) {
-  await page.locator('.request-table .el-table__row').filter({ hasText: id }).getByRole('button', { name: '详情', exact: true }).click()
+  await page.locator('.request-table .el-table__row').filter({ hasText: id }).getByRole('button', { name: '查看详情', exact: true }).click()
   await log.waitFor(); await paint()
 }
 async function openPerson(id) {
@@ -235,14 +235,14 @@ try {
   for (const action of ['登录', '登出', '密码重置']) {
     const row = table().locator('.el-table__row').filter({ has: page.locator('td:nth-child(4)').filter({ hasText: new RegExp(`^${action}$`) }) }).first()
     const operator = (await row.locator('td:nth-child(2)').innerText()).trim()
-    await row.getByRole('button', { name: '详情', exact: true }).click(); await audit.waitFor()
+    await row.getByRole('button', { name: '查看详情', exact: true }).click(); await audit.waitFor()
     assert.equal((await descriptionValue(audit, '操作人')).trim(), operator)
     for (const label of ['会话 ID', '来源 IP', '时间', '结果']) assert.ok((await descriptionValue(audit, label)).trim())
     assert.equal(await descriptionRow(audit, '变更前值').count(), 0); assert.equal(await descriptionRow(audit, '变更后值').count(), 0)
     await audit.locator('.el-dialog__headerbtn').click(); await audit.waitFor({ state: 'hidden' })
   }
   const changed = table().locator('.el-table__row').filter({ hasText: '修改匹配阈值' }).first()
-  await changed.getByRole('button', { name: '详情', exact: true }).click(); await audit.waitFor()
+  await changed.getByRole('button', { name: '查看详情', exact: true }).click(); await audit.waitFor()
   assert.equal((await descriptionValue(audit, '变更前值')).trim(), '70'); assert.equal((await descriptionValue(audit, '变更后值')).trim(), '75')
   await shot('audit-threshold-before-after'); await audit.locator('.el-dialog__headerbtn').click(); await audit.waitFor({ state: 'hidden' })
   await page.evaluate(async () => {
@@ -256,7 +256,7 @@ try {
     }
   })
   try {
-    await button('查询').click(); await loaded(); await changed.getByRole('button', { name: '详情', exact: true }).click(); await audit.waitFor()
+    await button('查询').click(); await loaded(); await changed.getByRole('button', { name: '查看详情', exact: true }).click(); await audit.waitFor()
     assert.equal((await descriptionValue(audit, '变更前值')).trim(), '—'); assert.equal((await descriptionValue(audit, '变更后值')).trim(), '—')
     await shot('audit-applicable-missing-values'); await audit.locator('.el-dialog__headerbtn').click(); await audit.waitFor({ state: 'hidden' })
   } finally {

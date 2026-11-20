@@ -4,11 +4,15 @@ import UiIcon from '@/components/UiIcon.vue'
 import { STAGE_LABEL, STAGE_STATUS_LABEL, STAGE_STATUS_TYPE, EVENT_STATUS_LABEL } from '@/constants/log'
 import { durationMs, formatDuration, formatLogTime, formatEventTime, formatStageTimeRange, handlingSpan, processingSpans, sortEvents, stageTimeline } from '@/utils/log'
 
-const props = defineProps({ stage: { type: Object, required: true }, requestId: { type: String, required: true }, compact: Boolean, defaultExpanded: Boolean, expandFailure: Boolean, locked: Boolean, caller: {type:String,default:''}, focusedEvent: { type: Object, default: null } })
+const props = defineProps({ stage: { type: Object, required: true }, requestId: { type: String, required: true }, compact: Boolean, defaultExpanded: Boolean, expandFailure: Boolean, locked: Boolean, caller: {type:String,default:''}, focusedEvent: { type: Object, default: null }, requestSummary: { type: Object, default: null } })
 const expanded = ref(props.defaultExpanded)
 const isHandling = computed(() => props.stage.key === 'ABIS_HANDLING')
 const span = computed(() => isHandling.value ? handlingSpan(props.stage) : props.stage)
 const events = computed(() => sortEvents(props.stage.events))
+const received = computed(() => events.value.filter(event => event.kind === 'RECEIVED'))
+const responded = computed(() => events.value.filter(event => event.kind === 'RESPONDED'))
+const receivedAt = computed(() => received.value[0]?.at ?? props.requestSummary?.receivedAt)
+const respondedAt = computed(() => responded.value[0]?.at ?? props.requestSummary?.responseSentAt)
 const timeline = computed(() => stageTimeline(props.stage))
 const processing = computed(() => processingSpans(props.stage))
 const attention = computed(() => props.stage.applicable !== false && (props.stage.retryPending || ['FAILED', 'UNKNOWN'].includes(props.stage.status)))
@@ -36,16 +40,16 @@ function eventDescription(event) {
       <template v-if="isHandling && stage.applicable !== false">
         <ol class="handling-events event-timeline">
           <li class="handling-received event-entry" data-handling-item="received">
-            <time class="event-time" :datetime="events.find(item => item.kind === 'RECEIVED')?.at" :title="formatLogTime(events.find(item => item.kind === 'RECEIVED')?.at)">{{ formatEventTime(events.find(item => item.kind === 'RECEIVED')?.at) }}</time>
+            <time class="event-time" :datetime="receivedAt" :title="formatLogTime(receivedAt)">{{ formatEventTime(receivedAt) }}</time>
             <span class="event-node" aria-hidden="true" />
             <div class="event-content"><h4>接收请求</h4>
-              <div v-for="event in events.filter(item => item.kind === 'RECEIVED')" :key="event.id" :data-event-id="event.id" :class="{ 'focused-event': focused(event) }">
+              <div v-for="event in received" :key="event.id" :data-event-id="event.id" :class="{ 'focused-event': focused(event) }">
                 <div class="event-heading"><el-tag size="small" :type="event.status === 'FAILED' ? 'danger' : 'success'">{{ EVENT_STATUS_LABEL[event.status] }}</el-tag></div>
                 <p class="entry-payload">申请人 ID：{{ event.payload?.userId || '—' }}；接口类型：{{ event.payload?.api || '—' }}<template v-if="caller">；调用方：{{ caller }}</template></p>
                 <p v-if="event.errorCode">错误码：<code>{{ event.errorCode }}</code></p><p v-if="eventDescription(event)">{{ eventDescription(event) }}</p>
                 <p v-if="event.observedAt" class="late-event">采集时间 {{ formatLogTime(event.observedAt) }}，排序与耗时仍使用事件发生时间。</p>
               </div>
-              <p v-if="!events.some(item => item.kind === 'RECEIVED')">暂无接收请求记录。</p>
+              <p v-if="!received.length && !receivedAt">暂无接收请求记录。</p>
             </div>
           </li>
           <li class="event-entry" data-handling-item="processing">
@@ -57,17 +61,17 @@ function eventDescription(event) {
                 <p>开始 {{ formatLogTime(execution.start?.at) }}</p><p>结束 {{ formatLogTime(execution.end?.at) }}</p>
                 <p v-if="execution.end?.errorCode || execution.start?.errorCode">错误码：<code>{{ execution.end?.errorCode || execution.start?.errorCode }}</code></p>
                 <p v-if="eventDescription(execution.end) || eventDescription(execution.start)">{{ eventDescription(execution.end) || eventDescription(execution.start) }}</p>
-              </div><p v-if="!processing.length">暂无业务处理记录。</p>
+              </div><p v-if="!processing.length">暂无业务处理事件记录。</p>
             </div>
           </li>
           <li class="event-entry" data-handling-item="responded">
-            <time class="event-time" :datetime="events.find(item => item.kind === 'RESPONDED')?.at" :title="formatLogTime(events.find(item => item.kind === 'RESPONDED')?.at)">{{ formatEventTime(events.find(item => item.kind === 'RESPONDED')?.at) }}</time>
+            <time class="event-time" :datetime="respondedAt" :title="formatLogTime(respondedAt)">{{ formatEventTime(respondedAt) }}</time>
             <span class="event-node" aria-hidden="true" />
             <div class="event-content"><h4>发送响应</h4>
-              <div v-for="event in events.filter(item => item.kind === 'RESPONDED')" :key="event.id" class="response-event" :data-response-event="event.id" :data-event-id="event.id" :class="{ 'focused-event': focused(event) }">
+              <div v-for="event in responded" :key="event.id" class="response-event" :data-response-event="event.id" :data-event-id="event.id" :class="{ 'focused-event': focused(event) }">
                 <div class="event-heading"><el-tag size="small" :type="event.status === 'FAILED' ? 'danger' : 'success'">{{ EVENT_STATUS_LABEL[event.status] }}</el-tag></div>
                 <p v-if="event.errorCode">错误码：<code>{{ event.errorCode }}</code></p><p v-if="eventDescription(event)">{{ eventDescription(event) }}</p>
-              </div><p v-if="!events.some(item => item.kind === 'RESPONDED')">暂无发送响应记录。</p>
+              </div><p v-if="!responded.length && !respondedAt">暂无发送响应记录。</p>
             </div>
           </li>
         </ol>

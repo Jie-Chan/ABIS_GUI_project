@@ -3,8 +3,10 @@ import { onScopeDispose, ref, watch } from 'vue'
 import api from '@/api'
 import UiIcon from '@/components/UiIcon.vue'
 import { fingerLabel } from '@/constants/applicant'
+import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 
 const props = defineProps({ title: String, userId: { default: null }, feature: String, fingerPosition: { default: null }, emptyMessage: { default: '' } })
+const { logImagePreview } = consoleDisplayConfig
 const state = ref('missing')
 const image = ref(null)
 const imageLoaded = ref(false)
@@ -49,9 +51,9 @@ onScopeDispose(() => { sequence++ })
       </div>
     </div>
     <p class="image-user">申请人 ID：<span>{{ userId || '—' }}</span></p>
-    <el-dialog v-model="previewVisible" :title="`${title} · ${userId || '—'}`" width="min(900px, calc(100vw - 24px))" align-center append-to-body class="comparison-preview">
+    <el-dialog v-model="previewVisible" :title="`${title} · ${userId || '—'}`" :width="`min(${logImagePreview.width}px, calc(100vw - 24px))`" align-center append-to-body class="comparison-preview">
       <p class="preview-user">申请人 ID：{{ userId }}<template v-if="feature === 'finger'"> · {{ fingerLabel(image?.fingerPosition || fingerPosition) }}</template></p>
-      <img v-if="previewVisible && imageLoaded" class="preview-image" :src="image.imageUrl" :alt="`${title} ${userId}`" />
+      <img v-if="previewVisible && imageLoaded" class="preview-image" :src="image.imageUrl" :alt="`${title} ${userId}`" :style="{ height: `min(64dvh, ${logImagePreview.maxImageHeight}px)` }" />
       <template #footer><el-button @click="previewVisible = false">关闭预览</el-button></template>
     </el-dialog>
     <slot />
@@ -64,7 +66,7 @@ onScopeDispose(() => { sequence++ })
 .image-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 24px; }
 h3 { margin: 0; color: var(--el-text-color-primary); font-size: 14px; }
 .comparison-frame { position: relative; display: grid; place-items: center; height: clamp(110px,calc(100vh - 640px),240px); padding: 10px; background: #f4f7fb; border: 1px solid var(--abis-border); border-radius: 8px; overflow: hidden; }
-.zoom-trigger { display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; background: transparent; cursor: zoom-in; }.preview-image { display: block; width: 100%; height: min(64dvh, 640px); object-fit: contain; background: #f4f7fb; }.preview-user { margin: 0 0 12px; font-size: 13px; color: var(--abis-muted); }
+.zoom-trigger { display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; background: transparent; cursor: zoom-in; }.preview-image { display: block; width: 100%; object-fit: contain; background: #f4f7fb; }.preview-user { margin: 0 0 12px; font-size: 13px; color: var(--abis-muted); }
 .comparison-frame img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }.comparison-frame img.pending { opacity: 0; }
 .image-placeholder { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: var(--abis-muted); font-size: 13px; }.image-placeholder .ui-icon { color: #bfcbda; }
 .image-placeholder p { margin: 0; line-height: 1.7; }.image-loading { position: absolute; color: var(--abis-muted); font-size: 13px; }

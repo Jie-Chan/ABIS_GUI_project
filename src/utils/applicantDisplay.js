@@ -1,15 +1,12 @@
 import { DEFAULT_PAGE_SIZE, normalizePageSize } from '@/constants/pagination'
 import { DEFAULT_DATE_TIME_FORMAT } from '@/utils/datetime'
+import { normalizeImagePreview, readDisplayConfig } from '@/utils/displayConfig'
 
 export const DEFAULT_APPLICANT_DISPLAY = {
   dateTimeFormat: DEFAULT_DATE_TIME_FORMAT,
   imagePreview: { width: 780, maxImageHeight: 480 },
   defaultPageSize: DEFAULT_PAGE_SIZE,
   defaultSort: { sortBy: 'enrolledAt', sortOrder: 'descending' },
-}
-
-function previewPixels(value, fallback) {
-  return Number.isSafeInteger(value) && value > 0 ? value : fallback
 }
 
 function displaySort(sort) {
@@ -21,24 +18,12 @@ function displaySort(sort) {
 }
 
 export async function loadApplicantDisplayConfig() {
-  try {
-    const response = await fetch(`${import.meta.env.BASE_URL}config/applicant-display.json`, {
-      cache: 'no-cache',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!response.ok) return DEFAULT_APPLICANT_DISPLAY
-    const config = await response.json()
-    const preview = config?.imagePreview
-    return {
-      dateTimeFormat: typeof config?.dateTimeFormat === 'string' ? config.dateTimeFormat : DEFAULT_DATE_TIME_FORMAT,
-      imagePreview: {
-        width: previewPixels(preview?.width, DEFAULT_APPLICANT_DISPLAY.imagePreview.width),
-        maxImageHeight: previewPixels(preview?.maxImageHeight, DEFAULT_APPLICANT_DISPLAY.imagePreview.maxImageHeight),
-      },
-      defaultPageSize: normalizePageSize(config?.defaultPageSize),
-      defaultSort: displaySort(config?.defaultSort),
-    }
-  } catch {
-    return DEFAULT_APPLICANT_DISPLAY
+  const config = await readDisplayConfig('applicant-display.json')
+  if (!config) return DEFAULT_APPLICANT_DISPLAY
+  return {
+    dateTimeFormat: typeof config.dateTimeFormat === 'string' ? config.dateTimeFormat : DEFAULT_DATE_TIME_FORMAT,
+    imagePreview: normalizeImagePreview(config.imagePreview, DEFAULT_APPLICANT_DISPLAY.imagePreview),
+    defaultPageSize: normalizePageSize(config.defaultPageSize),
+    defaultSort: displaySort(config.defaultSort),
   }
 }

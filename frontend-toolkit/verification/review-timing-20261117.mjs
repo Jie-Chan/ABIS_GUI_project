@@ -24,7 +24,7 @@ async function go(path){const p=page.evaluate(p=>document.querySelector('#app').
 async function configure(values){await page.evaluate(v=>window.timingConfigure(v),values)}
 async function query(id=''){await fill(requestInput(),id);await click(button('查询'))}
 async function reset(){await click(button('重置'))}
-async function open(id){await click(row(id).getByRole('button',{name:'详情',exact:true}));await log.waitFor();await tick(100)}
+async function open(id){await click(row(id).getByRole('button',{name:'查看详情',exact:true}));await log.waitFor();await tick(100)}
 async function close(){await click(log.locator('.el-drawer__close-btn'));await log.waitFor({state:'hidden'})}
 async function select(scope,label){await click(scope.locator('.el-select'));await click(page.getByRole('option',{name:label,exact:true}))}
 const ids=()=>table().locator('.el-table__row td:first-child .log-id').allTextContents()
@@ -76,7 +76,7 @@ try{
  for(const[width,height]of[[1440,900],[1280,720],[624,850]]){
   await drive(page.setViewportSize({width,height}));await tick(100)
   for(const[id,text]of[['REQ-00000001','320 ms'],['REQ-00000002','1.25 s'],['REQ-00000003','6 min 40 s'],['REQ-00000004','1 h 6 min 40 s'],['REQ-00000005','27 h 3 min 18 s'],['REQ-00000006','0 ms'],['REQ-00000007','—']]){assert.equal(await duration(id).innerText(),text);const d=await duration(id).evaluate(n=>({height:n.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(n).lineHeight),whiteSpace:getComputedStyle(n).whiteSpace,width:n.getBoundingClientRect().width}));assert.equal(d.whiteSpace,'nowrap');assert.ok(d.height<=d.lineHeight+1);measurements.push({kind:'duration cell',width,id,text,...d})}
-  assert.equal(await table().locator('.duration-label').count(),0);await drive(body().evaluate(n=>{n.scrollLeft=n.scrollWidth;n.scrollTop=n.scrollHeight}));const long=duration('REQ-00000004');await drive(long.scrollIntoViewIfNeeded());await tick(100);const a=await long.boundingBox(),b=await row('REQ-00000004').getByRole('button',{name:'详情',exact:true}).boundingBox();assert.ok(a.x>=0&&a.x+a.width<=b.x+1)
+  assert.equal(await table().locator('.duration-label').count(),0);await drive(body().evaluate(n=>{n.scrollLeft=n.scrollWidth;n.scrollTop=n.scrollHeight}));const long=duration('REQ-00000004');await drive(long.scrollIntoViewIfNeeded());await tick(100);const a=await long.boundingBox(),b=await row('REQ-00000004').getByRole('button',{name:'查看详情',exact:true}).boundingBox();assert.ok(a.x>=0&&a.x+a.width<=b.x+1)
   const before=await row('REQ-00000008').boundingBox();await tick(2000);const after=await row('REQ-00000008').boundingBox();assert.ok(Math.abs(before.height-after.height)<=1);await shot(`durations-${width}`)
  }
  pass('all three viewports show one-line full duration values through existing horizontal scrolling, no elapsed helper line and stable row heights')

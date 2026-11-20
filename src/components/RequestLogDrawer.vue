@@ -22,8 +22,15 @@ const handlingDurations = computed(() => record.value ? handlingStages(record.va
 const responses = computed(() => record.value ? sortEvents(handlingStages(record.value).flatMap(stage => stage.events || []).filter(event => event.kind === 'RESPONDED')) : [])
 const attempts = computed(() => [...new Set([...(record.value?.stages.find(s => s.key === 'ADAPTER_CALLING')?.events || []).filter(e => e.kind === 'CALL_STARTED').map(e => e.attemptId), ...handlingStages(record.value || {}).map(s => s.attemptId)].filter(Boolean))])
 const selectedResponse = computed(() => responses.value.filter(e => e.attemptId === selectedAttemptId.value).at(-1) || null)
-const requestBody = computed(() => record.value ? requestForAttempt(record.value, selectedAttemptId.value) : null)
-const responseBody = computed(() => record.value && selectedResponse.value ? responseForEvent(record.value, selectedResponse.value) : null)
+const syncSummary = computed(() => record.value?.mode === 'sync' && attempts.value.length <= 1 ? record.value : null)
+const requestBody = computed(() => {
+  if (!record.value) return null
+  return requestForAttempt(record.value, selectedAttemptId.value) ?? syncSummary.value?.requestBody ?? null
+})
+const responseBody = computed(() => {
+  if (selectedResponse.value) return responseForEvent(record.value, selectedResponse.value)
+  return responses.value.length === 0 ? syncSummary.value?.responseBody ?? null : null
+})
 const businessSummary = computed(() => {
   if (!record.value) return ''
   if (needsReview.value) return exceptionEvent.value?.errorCode === 'ABIS_TIMEOUT'
@@ -33,7 +40,8 @@ const businessSummary = computed(() => {
   if (record.value.result === 'success') {
     if (record.value.publication === 'pending') return `${action}成功 · 响应待发布`
     if (record.value.publication === 'published' && attempts.value.length > 1) return `${action}成功 · 重试后完成`
-    const body = responseForEvent(record.value, responses.value.at(-1))
+    const latest = responses.value.at(-1)
+    const body = latest ? responseForEvent(record.value, latest) : responseBody.value
     const candidates = record.value.api === 'identification' && Array.isArray(body?.candidates) ? ` · 候选 ${body.candidates.length} 条` : ''
     return `${action}成功${candidates}`
   }

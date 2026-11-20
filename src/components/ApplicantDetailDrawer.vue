@@ -1,10 +1,13 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { FINGER_POSITIONS, fingerLabel } from '@/constants/applicant'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import api from '@/api'
+import { FINGER_HANDS, FINGER_POSITIONS, fingerLabel } from '@/constants/applicant'
+import { LOG_FEATURE_LABEL } from '@/constants/log'
 import { formatDisplayDateTime } from '@/utils/datetime'
 import { latestEnrollmentRecord } from '@/utils/applicant'
 import { DEFAULT_APPLICANT_DISPLAY } from '@/utils/applicantDisplay'
 import EnrollmentImage from '@/components/EnrollmentImage.vue'
+import { t } from '@/locales'
 const visible = defineModel({ type: Boolean, default: false })
 const props = defineProps({
   detail: { type: Object, default: null },
@@ -13,14 +16,67 @@ const props = defineProps({
   formatTime: { type: Function, default: formatDisplayDateTime },
   imagePreview: { type: Object, default: () => DEFAULT_APPLICANT_DISPLAY.imagePreview },
 })
-defineEmits(['retry', 'closed', 'opened', 'change-log'])
+const emit = defineEmits(['retry', 'closed', 'opened', 'change-log', 'changes-loaded'])
 const activeTab = defineModel('activeTab', { type: String, default: 'images' })
 const imageRecord = ref(null)
 const imageVisible = ref(false)
+const changes = ref(null)
+const changesLoading = ref(false)
+const changesError = ref('')
+let changesRequest
+const changeOperations = new Map([
+  ['enroll', t('applicants.changeOperations.enroll')],
+  ['delete', t('applicants.changeOperations.delete')],
+])
 const faceRecords = computed(() => { const record = latestEnrollmentRecord(props.detail?.records?.filter(record => record.feature === 'face')); return record ? [record] : [] })
 const fingerRecords = computed(() => props.detail?.records?.filter(record => record.feature === 'finger') || [])
-const fingerSlots = computed(() => FINGER_POSITIONS.map(position => ({ ...position, shortLabel: position.label.slice(position.hand.length), records: fingerRecords.value.filter(record => record.fingerPosition === position.key) })))
-watch([visible, () => props.detail], () => { imageVisible.value = false; imageRecord.value = null })
+const fingerSlots = computed(() => FINGER_POSITIONS.map(position => ({
+  ...position,
+  label: fingerLabel(position.key),
+  shortLabel: fingerLabel(position.key, 'shortLabel'),
+  records: fingerRecords.value.filter(record => record.fingerPosition === position.key),
+})))
+function changeOperationLabel({ feature, operation }) {
+  const modality = LOG_FEATURE_LABEL[feature] ?? ''
+  return modality + (changeOperations.get(operation) ?? operation ?? '') || '—'
+}
+
+async function loadChanges() {
+  const userId = props.detail?.userId
+  if (!userId || changesRequest) return
+  const request = new AbortController()
+  changesRequest = request
+  changesLoading.value = true
+  changesError.value = ''
+  try {
+    const records = await api.getApplicantChanges(userId, { signal: request.signal })
+    if (request.signal.aborted) return
+    changes.value = records
+    if (activeTab.value === 'changes') emit('changes-loaded')
+  } catch (e) {
+    if (!request.signal.aborted) changesError.value = e.message || '读取入库变更记录失败'
+  } finally {
+    if (changesRequest === request) {
+      changesRequest = null
+      changesLoading.value = false
+    }
+  }
+}
+
+watch([visible, () => props.detail, activeTab], ([open, detail, tab], [wasOpen, previousDetail]) => {
+  if (open !== wasOpen || detail !== previousDetail) {
+    imageVisible.value = false
+    imageRecord.value = null
+    changesRequest?.abort()
+    changesRequest = null
+    changes.value = open && Array.isArray(detail?.changes) ? detail.changes : null
+    changesLoading.value = false
+    changesError.value = ''
+  }
+  if (open && detail && tab === 'changes' && changes.value === null) loadChanges()
+}, { immediate: true })
+
+onBeforeUnmount(() => changesRequest?.abort())
 function chosen(slot) { return latestEnrollmentRecord(slot.records) }
 function openImage(record) { imageRecord.value = record; imageVisible.value = true }
 </script>
@@ -48,7 +104,7 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
         </section>
         <section class="biometric-group" data-modality="finger">
           <h2>指纹</h2>
-            <div v-for="hand in ['左手', '右手']" :key="hand" class="hand-group"><h3>{{ hand }}</h3>
+            <div v-for="hand in FINGER_HANDS" :key="hand" class="hand-group"><h3>{{ t(`applicants.hands.${hand}`) }}</h3>
               <div class="finger-grid">
                 <article v-for="slot in fingerSlots.filter(item => item.hand === hand)" :key="slot.key" class="finger-slot" :class="{ 'is-empty': !slot.records.length }" :data-finger="slot.key">
                   <h4>{{ slot.shortLabel }}</h4>
@@ -62,11 +118,14 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
         </div>
           </el-tab-pane>
           <el-tab-pane label="入库变更记录" name="changes">
-            <el-table :data="detail.changes || []" class="enrollment-changes" empty-text="暂无已记录的入库变更" border>
-              <el-table-column label="操作类型" min-width="125"><template #default="{ row }">{{ row.feature === 'face' ? '人脸' : '指纹' }}{{ row.operation }}</template></el-table-column>
+            <div v-if="changesError" class="detail-failure">
+              <el-alert :title="changesError" type="error" :closable="false" />
+              <el-button @click="loadChanges">重新读取</el-button>
+            </div>
+            <el-table v-else v-loading="changesLoading" :aria-busy="changesLoading" :data="changes ?? []" class="enrollment-changes" :empty-text="changesLoading ? '正在读取入库变更记录' : '暂无已记录的入库变更'" border>
+              <el-table-column label="操作类型" min-width="125"><template #default="{ row }">{{ changeOperationLabel(row) }}</template></el-table-column>
               <el-table-column label="生效时间" min-width="200"><template #default="{ row }">{{ formatTime(row.effectiveAt) }}</template></el-table-column>
-              <el-table-column label="指位数" width="80"><template #default="{ row }">{{ row.fingerCount ?? '—' }}</template></el-table-column>
-              <el-table-column label="操作" width="100" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="$emit('change-log', row)">查看日志</el-button></template></el-table-column>
+              <el-table-column label="操作" width="100" fixed="right"><template #default="{ row }"><el-button v-if="row.requestId" link type="primary" @click="$emit('change-log', row)">查看日志</el-button><span v-else>—</span></template></el-table-column>
             </el-table>
           </el-tab-pane>
         </el-tabs>
@@ -92,7 +151,7 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
         <el-descriptions-item v-if="imageRecord.feature === 'finger'" label="指位">{{ fingerLabel(imageRecord.fingerPosition) }}</el-descriptions-item>
       </el-descriptions>
     </template>
-    <template #footer><el-button @click="imageVisible = false">关闭图像</el-button></template>
+    <template #footer><el-button @click="imageVisible = false">{{ t('common.closeImage') }}</el-button></template>
   </el-dialog>
 </template>
 <style scoped>

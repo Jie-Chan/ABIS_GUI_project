@@ -44,7 +44,7 @@ const row = id => table().locator('.el-table__row').filter({ hasText: id })
 const cell = async (id, label) => row(id).locator('td').nth((await labels()).indexOf(label)).locator('.cell')
 async function go(path) { await page.evaluate(p => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(p), path); await page.waitForURL(u => u.pathname === path); await settle() }
 async function close(drawer) { await drawer.locator('.el-drawer__close-btn').click(); await drawer.waitFor({ state: 'hidden' }) }
-async function openLog(id) { await row(id).getByRole('button', { name: '详情', exact: true }).click(); await log.waitFor(); await page.waitForFunction(() => Math.abs(document.querySelector('.request-log-drawer').getBoundingClientRect().right - innerWidth) < 1); await paint() }
+async function openLog(id) { await row(id).getByRole('button', { name: '查看详情', exact: true }).click(); await log.waitFor(); await page.waitForFunction(() => Math.abs(document.querySelector('.request-log-drawer').getBoundingClientRect().right - innerWidth) < 1); await paint() }
 async function openPerson(id) { await row(id).getByRole('button', { name: '查看详情', exact: true }).click(); await person.waitFor(); await settle(); await page.waitForFunction(() => Math.abs(document.querySelector('.applicant-drawer').getBoundingClientRect().right - innerWidth) < 1) }
 async function visible(locator, minY = 0, maxY = page.viewportSize().height) { const b = await locator.boundingBox(); assert.ok(b && b.y >= minY - 1 && b.y + b.height <= maxY + 1, JSON.stringify(b)); return b }
 function luminance(rgb) { const c = rgb.slice(0, 3).map(v => { const s = v / 255; return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4 }); return .2126*c[0]+.7152*c[1]+.0722*c[2] }
@@ -79,21 +79,29 @@ try {
 
   for(const [id, text] of [['REQ-00000014','指纹'],['REQ-00000015','人脸']]) { const api=await cell(id,'接口类型'); assert.match(await api.innerText(),new RegExp(text)); measurements.push({kind:'single-line API',id,...await singleLine(api,'common API')}) }
   for(const id of ['REQ-00000015','REQ-00000014','REQ-00000013']) { const ip=await cell(id,'请求来源 IP'); measurements.push({kind:'single-line IPv4',id,...await singleLine(ip,'IPv4')}); const target=ip.locator('[tabindex="0"]'); await target.focus(); await page.getByRole('tooltip').filter({hasText:new RegExp(`^${(await target.innerText()).replaceAll('.','\\.')}$`)}).waitFor() }
-  const stateCells=await Promise.all(['接收时间','执行状态','响应发布状态'].map(label=>cell('REQ-00000015',label))); const action=await row('REQ-00000015').getByRole('button',{name:'详情',exact:true}).boundingBox()
+  const stateCells=await Promise.all(['接收时间','执行状态','响应发布状态'].map(label=>cell('REQ-00000015',label))); const action=await row('REQ-00000015').getByRole('button',{name:'查看详情',exact:true}).boundingBox()
   for(const c of stateCells) {const b=await visible(c);assert.ok(b.x+b.width<=action.x+1)}
   await body().evaluate(n=>n.scrollTop=0); await shot('logs-readable-1280'); pass('1280 common face/finger API names and source IPv4 stay on one line; receipt/statuses/details remain readable and IP focus exposes full value')
 
   await page.setViewportSize({width:1024,height:768}); await settle(); const header=await labels(); assert.deepEqual(header.slice(0,4),['请求 ID','接收时间','执行状态','响应发布状态'])
   const bar=table().locator('.el-scrollbar__bar.is-horizontal'); await bar.waitFor({state:'visible'}); const barBox=await visible(bar); assert.ok(barBox.height>=6)
   const sourceIndex=header.indexOf('请求来源 IP'); await body().evaluate((n,index)=>{const c=n.querySelector(`tr td:nth-child(${index+1})`);n.scrollLeft=Math.min(c.offsetLeft-20,n.scrollWidth-n.clientWidth)},sourceIndex); await paint()
-  const ip=await cell('REQ-00000015','请求来源 IP'), ipBox=await ip.boundingBox(), ipHead=await table().locator('th').nth(sourceIndex).locator('.cell').boundingBox(), op=await row('REQ-00000015').getByRole('button',{name:'详情',exact:true}).boundingBox(), tableBox=await table().boundingBox()
+  const ip=await cell('REQ-00000015','请求来源 IP'), ipBox=await ip.boundingBox(), ipHead=await table().locator('th').nth(sourceIndex).locator('.cell').boundingBox(), op=await row('REQ-00000015').getByRole('button',{name:'查看详情',exact:true}).boundingBox(), tableBox=await table().boundingBox()
   assert.ok(ipBox.x>=tableBox.x&&ipBox.x+ipBox.width<=op.x+1); assert.ok(Math.abs(ipBox.x-ipHead.x)<=1); await singleLine(ip,'scrolled IPv4')
   const anchors=await page.locator('.query-panel,.request-table .el-table__header-wrapper,.records-footer').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y)); await body().evaluate(n=>n.scrollTop=n.scrollHeight); await paint(); assert.deepEqual(await page.locator('.query-panel,.request-table .el-table__header-wrapper,.records-footer').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y)),anchors)
   measurements.push({kind:'1024 horizontal scroll',bar:barBox,ip:ipBox,header:ipHead}); await shot('logs-scrollbar-1024'); pass('1024 keeps key columns, an always-visible horizontal bar, synchronized headers and readable source IP with fixed detail/filters/footer')
 
   await page.setViewportSize({width:624,height:850}); await settle(); const nav=page.locator('.primary-navigation'); assert.ok(await nav.evaluate(n=>n.scrollWidth<=n.clientWidth+1)); assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await body().evaluate(n=>{n.scrollLeft=0;n.scrollTop=0}); await paint(); assert.deepEqual((await labels()).slice(0,3),['请求 ID','执行状态','响应发布状态'])
-  const mobileAction=await row('REQ-00000015').getByRole('button',{name:'详情',exact:true}).boundingBox(); for(const label of ['请求 ID','执行状态','响应发布状态']) {const c=await cell('REQ-00000015',label),b=await c.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=mobileAction.x+1)}
+  const detailsButton = row('REQ-00000015').getByRole('button', { name: '查看详情', exact: true })
+  const mobileAction = await detailsButton.boundingBox()
+  const actionEdges = await detailsButton.evaluate(button => {
+    const cell = button.closest('td').getBoundingClientRect()
+    const table = button.closest('.request-table').getBoundingClientRect()
+    return { left: Math.max(cell.left, table.left), right: Math.min(cell.right, table.right) }
+  })
+  assert.ok(mobileAction.x > actionEdges.left && mobileAction.x + mobileAction.width < actionEdges.right)
+  for(const label of ['请求 ID','执行状态','响应发布状态']) {const c=await cell('REQ-00000015',label),b=await c.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=mobileAction.x+1)}
   await nav.getByRole('button',{name:'更多',exact:true}).click(); await page.getByRole('menuitem',{name:'匹配阈值配置',exact:true}).click(); await page.waitForURL('**/threshold'); await settle(); assert.equal(await nav.locator('.settings-trigger.is-active').count(),1)
   await nav.getByRole('button',{name:/^更多/}).click(); await page.getByRole('menuitem',{name:'账户管理',exact:true}).click(); await page.waitForURL('**/accounts'); await settle(); assert.equal(await nav.locator('.settings-trigger.is-active').count(),1); await go('/logs'); await body().evaluate(n=>{n.scrollLeft=0;n.scrollTop=0}); await paint(); await shot('logs-priority-and-navigation-624')
   const oldestRequestId = await page.evaluate(async () => {
@@ -102,7 +110,7 @@ try {
     return items[0].requestId
   })
   const timeIndex=(await labels()).indexOf('接收时间'); await body().evaluate((n,i)=>{const c=n.querySelector(`tr td:nth-child(${i+1})`);n.scrollLeft=Math.max(0,c.offsetLeft-20)},timeIndex); await paint(); await table().locator('th.is-sortable .sort-caret.ascending').click(); await settle(); assert.equal(await table().locator('th[aria-sort="ascending"]').count(),1); assert.ok((await table().locator('.el-table__row').first().innerText()).includes(oldestRequestId))
-  await visible(table().locator('.el-table__row').first().getByRole('button',{name:'详情',exact:true})); pass('624 navigation uses More without horizontal scrolling; key states/details show initially and scrolled receipt sorting still works')
+  await visible(table().locator('.el-table__row').first().getByRole('button',{name:'查看详情',exact:true})); pass('624 navigation uses More without horizontal scrolling; key states/details show initially and scrolled receipt sorting still works')
 
   await page.setViewportSize({width:1280,height:720}); await go('/monitor'); await button('全部').click(); await settle()
   for(const id of ['face-1','minio-1']) { const instance=page.locator(`[data-instance="${id}"]`), reason=instance.locator('.probe-reason'), tag=instance.locator('.instance-state'), link=instance.getByRole('link',{name:'查看主机资源',exact:true}), cause=await contrast(reason,`monitor ${id} diagnosis`); assert.ok(parseFloat(cause.fontSize)>=13); await contrast(tag,`monitor ${id} state`); await contrast(link,`monitor ${id} resource link`); assert.equal(await instance.locator('.probe-meta').count(),0); assert.equal(await reason.innerText(),id==='face-1'?'服务未响应':'原因未记录'); assert.equal(await reason.locator('xpath=..').evaluate(n=>n.contains(n.querySelector('a'))&&n.contains(n.querySelector('.instance-state'))),true); if(id==='face-1'){await visible(reason);await visible(link)} }
@@ -123,7 +131,24 @@ try {
   await page.setViewportSize({width:624,height:850});await go('/threshold');const smallGroups=await page.locator('.threshold-field').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));assert.ok(smallGroups[1].y>smallGroups[0].y&&Math.abs(smallGroups[0].x-smallGroups[1].x)<=1); await shot('threshold-624');pass('threshold cards fill the desktop content width with equal groups and narrow stacking; short account pagination stays adjacent and natural height')
 
   const longViews=[]
-  for(const [width,height] of [[1440,900],[1920,1080]]) {await page.setViewportSize({width,height});await go('/audits');const wrap=table().locator('.el-table__body-wrapper .el-scrollbar__wrap');const info=await wrap.evaluate(n=>{const b=n.getBoundingClientRect();return{height:b.height,fullyVisible:[...n.querySelectorAll('.el-table__row')].filter(r=>{const v=r.getBoundingClientRect();return v.top>=b.top&&v.bottom<=b.bottom}).length}});longViews.push(info);await visible(page.locator('.records-footer'));await shot(`audit-long-${width}`)}
+  for (const [width, height] of [[1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height })
+    await go('/audits')
+    const target = await table().getByRole('columnheader', { name: '操作对象', exact: true }).boundingBox()
+    assert.ok(target && Math.abs(target.width - 180) <= 1)
+    const wrap = table().locator('.el-table__body-wrapper .el-scrollbar__wrap')
+    const info = await wrap.evaluate(n => {
+      const bounds = n.getBoundingClientRect()
+      const fullyVisible = [...n.querySelectorAll('.el-table__row')].filter(row => {
+        const rect = row.getBoundingClientRect()
+        return rect.top >= bounds.top && rect.bottom <= bounds.bottom
+      }).length
+      return { height: bounds.height, fullyVisible }
+    })
+    longViews.push(info)
+    await visible(page.locator('.records-footer'))
+    await shot(`audit-long-${width}`)
+  }
   assert.ok(longViews[1].height>longViews[0].height&&longViews[1].fullyVisible>longViews[0].fullyVisible)
   await go('/logs');await button('重置').click();await settle();await page.locator('.log-request-filter input').fill('REQ-NO-MATCH');await button('查询').click();await settle();const emptyCard=await page.locator('.logs-page > .el-card').boundingBox(),emptyTable=await table().boundingBox(),emptyFooter=await page.locator('.records-footer').boundingBox();assert.ok(emptyFooter.y-emptyTable.y-emptyTable.height<=24);assert.ok(emptyCard.height<600);await shot('logs-empty-1920');measurements.push({kind:'natural table heights',accountHeights,longViews,emptyCard});pass('taller desktop viewports expose more long-table records while empty results and short tables shrink with adjacent pagination')
 

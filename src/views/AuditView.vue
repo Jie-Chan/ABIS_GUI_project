@@ -15,10 +15,19 @@ import {
   EXPORT_FAILED_MESSAGE,
 } from '@/utils/csv'
 import { AUDIT_ACTION, AUDIT_ACTIONS } from '@/constants/audit'
+import { consoleDisplayConfig } from '@/utils/consoleDisplay'
+import { createDisplayDateTimeFormatter } from '@/utils/datetime'
+import { t } from '@/locales'
 
 const exporting = ref(false)
 const navigation = useNavigationStore()
-const initialQuery = { page: 1, pageSize: navigation.getPageSize('audits'), operator: '', action: '', result: '', sortBy: 'operatedAt', sortOrder: 'descending' }
+const auditListConfig = consoleDisplayConfig.lists.audits
+const formatAuditTime = createDisplayDateTimeFormatter(undefined, { preserveSourceTime: true })
+const displayTime = value => formatAuditTime(value, auditListConfig.dateTimeFormat)
+const initialQuery = {
+  page: 1, pageSize: navigation.getPageSize('audits', auditListConfig.defaultPageSize),
+  operator: '', action: '', result: '', ...auditListConfig.defaultSort,
+}
 const { query, appliedQuery, timeRange, rows, total, loading, error, load, search, resetQuery: resetAppliedQuery, changePage, changePageSize } = useAppliedQuery({
   initialQuery, fetchPage: params => api.listAudits(params), failureMessage: '查询审计记录失败',
 })
@@ -118,20 +127,22 @@ onMounted(load)
       </QueryPanel>
 
       <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配记录'" border style="width: 100%" :default-sort="{ prop: 'operatedAt', order: initialQuery.sortOrder }" @sort-change="changeSort">
-        <el-table-column prop="operatedAt" label="时间" width="180" sortable="custom" :sort-orders="['descending', 'ascending']" />
-        <el-table-column prop="operator" label="操作人" width="130" />
+        <el-table-column prop="operatedAt" label="时间" min-width="180" sortable="custom" :sort-orders="['descending', 'ascending']">
+          <template #default="{ row }">{{ displayTime(row.operatedAt) }}</template>
+        </el-table-column>
+        <el-table-column prop="operator" label="操作人" min-width="130" />
         <el-table-column prop="roleLabel" label="角色" width="100" />
-        <el-table-column prop="action" label="操作类型" width="130" />
-        <el-table-column prop="target" label="操作对象" min-width="180" />
+        <el-table-column prop="action" label="操作类型" min-width="130" />
+        <el-table-column prop="target" label="操作对象" width="180" show-overflow-tooltip />
         <el-table-column label="结果" width="90">
           <template #default="{ row }">
             <el-tag :type="resultTagType[row.result]">{{ row.result }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="sourceIp" label="来源 IP" width="130" />
+        <el-table-column prop="sourceIp" label="来源 IP" min-width="130" />
         <el-table-column label="操作" width="90" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openDetail(row)">详情</el-button>
+            <el-button link type="primary" @click="openDetail(row)">{{ t('common.detail') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -150,7 +161,7 @@ onMounted(load)
 
     <el-dialog v-model="detailVisible" title="审计记录详情" width="640px">
       <el-descriptions v-if="detail" class="audit-detail" :column="2" border>
-        <el-descriptions-item label="时间" :span="2">{{ detailValue(detail.operatedAt) }}</el-descriptions-item>
+        <el-descriptions-item label="时间" :span="2">{{ displayTime(detail.operatedAt) }}</el-descriptions-item>
         <el-descriptions-item label="操作人" :span="2">{{ detailValue(detail.operator) }}</el-descriptions-item>
         <el-descriptions-item label="角色" :span="2">{{ detailValue(detail.roleLabel) }}</el-descriptions-item>
         <el-descriptions-item label="操作类型" :span="2">{{ detailValue(detail.action) }}</el-descriptions-item>

@@ -43,7 +43,7 @@ const confirmation = () => page.locator('.el-message-box:visible')
 const summaryValue = label => log.locator('.request-summary th').filter({ hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::td[1]')
 async function closeDrawer(drawer) { await drawer.locator('.el-drawer__close-btn').click(); await drawer.waitFor({ state: 'hidden' }) }
 async function openLog(id) {
-  await page.locator('.request-table .el-table__row').filter({ hasText: id }).getByRole('button', { name: '详情', exact: true }).click()
+  await page.locator('.request-table .el-table__row').filter({ hasText: id }).getByRole('button', { name: '查看详情', exact: true }).click()
   await log.waitFor(); await page.waitForFunction(() => Math.abs(document.querySelector('.request-log-drawer').getBoundingClientRect().right - innerWidth) < 1); await paint()
 }
 async function openPerson(id) {

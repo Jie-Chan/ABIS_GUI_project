@@ -1,9 +1,10 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { TIME_RANGE_SHORTCUTS } from '@/constants/timeRanges'
+import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 import { formatDateTime } from '@/utils/datetime'
 
 const range = defineModel({ type: Array, default: () => [] })
+const { timeRangeShortcuts } = consoleDisplayConfig
 const narrow = ref(false)
 const opened = ref(false)
 const endpoint = ref('start')
@@ -49,13 +50,13 @@ function confirm() {
 function clear() { range.value = []; opened.value = false }
 </script>
 <template>
-  <el-date-picker v-if="!narrow" v-model="range" type="datetimerange" :shortcuts="TIME_RANGE_SHORTCUTS" value-format="YYYY-MM-DD HH:mm:ss" start-placeholder="开始时间" end-placeholder="结束时间" popper-class="query-date-popper" />
+  <el-date-picker v-if="!narrow" v-model="range" type="datetimerange" :shortcuts="timeRangeShortcuts" value-format="YYYY-MM-DD HH:mm:ss" start-placeholder="开始时间" end-placeholder="结束时间" popper-class="query-date-popper" />
   <div v-else class="range-field">
     <button type="button" class="range-trigger" aria-label="选择时间范围" @click="open">
       <span :class="{ placeholder: !range?.[0] }">{{ range?.[0] || '开始时间' }}</span><span class="separator">至</span><span :class="{ placeholder: !range?.[1] }">{{ range?.[1] || '结束时间' }}</span>
     </button>
     <el-dialog v-model="opened" title="选择时间范围" class="single-month-range" width="min(540px, calc(100vw - 24px))" top="12px" append-to-body>
-      <div class="range-shortcuts"><el-button v-for="item in TIME_RANGE_SHORTCUTS" :key="item.text" size="small" @click="shortcut(item)">{{ item.text }}</el-button></div>
+      <div v-if="timeRangeShortcuts.length" class="range-shortcuts"><el-button v-for="item in timeRangeShortcuts" :key="item.id" size="small" @click="shortcut(item)">{{ item.text }}</el-button></div>
       <div class="range-endpoints">
         <button v-for="key in ['start', 'end']" :key="key" type="button" :class="{ selected: endpoint === key }" @click="pickEndpoint(key)">{{ key === 'start' ? '开始日期' : '结束日期' }}<strong>{{ dates[key] || '请选择日期' }}</strong></button>
       </div>

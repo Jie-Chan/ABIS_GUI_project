@@ -210,8 +210,13 @@ try {
 
   await go('申请人列表', 'applicants')
   for (const [id, count] of [['U001', 10], ['U004', 6], ['U301', 8]]) { const row = page.locator('.applicants-page .el-table__row').filter({ hasText: id }); assert.equal(await row.locator('.finger-count').count(), 0); assert.equal(await row.locator('.list-finger img').count(), count); assert.equal(await row.locator('.finger-placeholder').count(), 10 - count) }
-  await page.getByPlaceholder('输入完整申请人 ID').fill('U002'); await button('查询').click(); await loaded(); await page.getByPlaceholder('输入完整申请人 ID').fill('U999')
-  await button('按此 ID 查看请求日志').click(); await page.waitForURL('**/logs?userId=U002'); await loaded(); assert.equal(await page.getByPlaceholder('输入完整申请人 ID').inputValue(), 'U002'); assert.ok((await page.locator('.request-table').innerText()).includes('人脸删除'))
+  await page.getByPlaceholder('输入完整申请人 ID').fill('U002'); await button('查询').click(); await loaded()
+  const emptyApplicants = page.locator('.applicants-page .el-table__empty-block')
+  assert.equal((await emptyApplicants.innerText()).trim(), '暂无匹配的申请人')
+  assert.equal(await emptyApplicants.getByRole('button').count(), 0)
+  await go('日志查询', 'logs')
+  await page.getByPlaceholder('输入完整申请人 ID').fill('U002'); await button('查询').click(); await loaded()
+  assert.ok((await page.locator('.request-table').innerText()).includes('人脸删除'))
   await acceptance()
   assert.equal(await page.locator('.legacy-samples').getAttribute('open'), null)
   for (const [label, phase] of [['三人旧数据有效','旧数据有效'],['三人双模态删除','双模态删除'],['三人新人脸入库','新人脸入库'],['三人重采结果','重采结果']]) {
@@ -222,7 +227,7 @@ try {
   await page.getByRole('link', { name: '查看申请人列表' }).click(); await page.waitForURL('**/applicants'); await loaded()
   const unrecorded = page.locator('.applicants-page .el-table__row').filter({ hasText: 'U303' }); assert.equal(await unrecorded.locator('.finger-count').count(), 0); assert.equal(await unrecorded.locator('.list-finger img').count(), 0); assert.equal(await unrecorded.locator('.finger-placeholder').count(), 10)
   await page.screenshot({ path: `${out}/recapture-panel.png` }); await acceptance(); await button('恢复默认数据').click(); await loaded()
-  pass('distinct finger counts, empty applicant applied-ID navigation and four marked recapture phases through a dedicated acceptance page')
+  pass('distinct finger counts, applicant empty result, manual history lookup and four marked recapture phases')
 
   await go('审计查询', 'audits'); assert.equal(await page.locator('.demo-date-range').count(), 0)
   await page.getByPlaceholder('输入完整账号').fill('ops.zhang'); await select('.audits-filters .el-select >> nth=0', '登录'); await button('查询').click(); await loaded()
@@ -234,7 +239,7 @@ try {
     await select('.audits-filters .el-select >> nth=0', '登录'); await select('.audits-filters .el-select >> nth=1', result); await button('查询').click(); await loaded()
     assert.ok(await page.locator('.audit-page .el-table__row').count() > 0)
     assert.ok((await page.locator('.audit-page .el-table__row td:nth-child(4)').allTextContents()).every(text => text === '登录'))
-    await page.locator('.audit-page .el-table__row').first().getByRole('button', { name: '详情', exact: true }).click(); assert.match(await page.getByRole('dialog', { name: '审计记录详情', exact: true }).innerText(), new RegExp(`结果\\s+${result}`)); await page.keyboard.press('Escape')
+    await page.locator('.audit-page .el-table__row').first().getByRole('button', { name: '查看详情', exact: true }).click(); assert.match(await page.getByRole('dialog', { name: '审计记录详情', exact: true }).innerText(), new RegExp(`结果\\s+${result}`)); await page.keyboard.press('Escape')
   }
   const auditPermissions = await page.evaluate(async () => {
     const api = (await import('/src/api/index.js')).default

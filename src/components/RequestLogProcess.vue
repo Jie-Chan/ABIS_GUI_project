@@ -1,9 +1,13 @@
 <script setup>
 import RequestLogStage from '@/components/RequestLogStage.vue'
-import { ref, nextTick, watch } from 'vue'
+import { computed, ref, nextTick, watch } from 'vue'
 const props = defineProps({ record: { type: Object, required: true }, visible: Boolean })
 const root = ref(null)
 const focusedEvent = ref(null)
+const requestSummary = computed(() => {
+  const { mode, stages } = props.record
+  return mode === 'sync' && stages.length === 1 && !stages[0].events?.length ? props.record : null
+})
 watch([() => props.visible, () => props.record.requestId], () => { focusedEvent.value = null })
 async function focusEvent(event) {
   focusedEvent.value = { id: event.id, nonce: Date.now() }
@@ -20,7 +24,7 @@ defineExpose({ focusEvent })
     <section aria-label="阶段时间线" class="request-stages">
       <div class="stage-timeline" :class="{ 'stage-timeline--async': record.mode === 'async' }">
         <div v-for="stage in record.stages" :key="`${record.requestId}-${visible}-${stage.instanceId}`" class="timeline-step">
-          <RequestLogStage :stage="stage" :request-id="record.requestId || ''" :default-expanded="true" :caller="record.caller" :focused-event="focusedEvent" />
+          <RequestLogStage :stage="stage" :request-id="record.requestId || ''" :default-expanded="true" :caller="record.caller" :focused-event="focusedEvent" :request-summary="requestSummary" />
         </div>
       </div>
     </section>
