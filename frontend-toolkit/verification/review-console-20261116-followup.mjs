@@ -80,7 +80,7 @@ try {
     if (width >= 1280) assert.ok(Math.abs(geometry.title.width / geometry.controls[0].width - .87) <= .01)
     assert.ok(geometry.scrollWidth <= width + 1)
     await shot(`login-${width}-${height}`)
-    visualReview.push({ viewport: { width, height }, screenshot: `login-${width}-${height}.png`, review: 'Compare the local nose/lips/chin and fading upper/lower ends against docs/20261116-ABIS登录页设计示意.png; keep edge textures away from fields. No SVG path-string assertion.' })
+    visualReview.push({ viewport: { width, height }, screenshot: `login-${width}-${height}.png`, review: 'Compare the local nose/lips/chin and fading upper/lower ends against docs/开发文档及参考/20261116-ABIS登录页设计示意.png; keep edge textures away from fields. No SVG path-string assertion.' })
     await button('登录').click(); await content.getByText('请输入用户名与密码', { exact: true }).waitFor()
     await username.fill('admin'); await password.fill('wrong-password'); await password.press('Enter')
     await content.getByText('用户名或密码错误', { exact: true }).waitFor()

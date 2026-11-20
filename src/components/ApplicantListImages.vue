@@ -13,7 +13,7 @@ const hands = computed(() => ['左手', '右手'].map(hand => ({ hand, slots: FI
 <template>
   <div v-if="feature === 'face'" class="list-face">
     <EnrollmentImage v-if="face" :record="face" :show-quality="false" :interactive="false" @unavailable="url => failedImages.add(url)" />
-    <span v-else>未入库</span>
+    <span v-else class="face-placeholder" role="img" aria-label="人脸：未入库">—</span>
   </div>
   <div v-else class="finger-group"><div class="list-fingers" aria-label="当前有效十指图像">
     <div v-for="hand in hands" :key="hand.hand" class="hand-strip" :aria-label="hand.hand">
@@ -25,13 +25,13 @@ const hands = computed(() => ['左手', '右手'].map(hand => ({ hand, slots: FI
   </div></div>
 </template>
 <style scoped>
-.list-face { width: 48px; }.list-face :deep(.enrollment-image) { height: 62px; }
+.list-face { width: 48px; }.list-face :deep(.enrollment-image),.face-placeholder { height: 62px; }
 .finger-group { min-width: 0; }
 .list-fingers { display: flex; gap: 10px; }
 .hand-strip { display: grid; flex: 1; min-width: 0; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; }
 .list-finger { min-width: 0; }.list-finger :deep(.enrollment-image),.finger-placeholder { height: 46px; border-radius: 3px; }
 .list-finger :deep(.image-frame) { padding: 2px; }
 .list-finger :deep(.image-unavailable) { font-size: 10px; line-height: 1.2; overflow-wrap: anywhere; }
-.finger-placeholder { display: grid; place-items: center; box-sizing: border-box; border: 1px dashed var(--abis-border); background: #f7f9fc; color: var(--abis-muted); }
+.face-placeholder,.finger-placeholder { display: grid; place-items: center; box-sizing: border-box; border: 1px dashed var(--abis-border); background: #f7f9fc; color: var(--abis-muted); }
 @media(max-width:1199px) { .list-fingers { flex-direction: column; gap: 6px; }.hand-strip { flex: auto; } }
 </style>

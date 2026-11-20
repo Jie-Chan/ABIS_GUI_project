@@ -1,0 +1,17 @@
+{
+  "faceBioType": 100,
+  "fingerPositions": {
+    "0": null,
+    "1": "right_thumb",
+    "2": "right_index",
+    "3": "right_middle",
+    "4": "right_ring",
+    "5": "right_little",
+    "6": "left_thumb",
+    "7": "left_index",
+    "8": "left_middle",
+    "9": "left_ring",
+    "10": "left_little"
+  },
+  "minioBaseUrl": null
+}

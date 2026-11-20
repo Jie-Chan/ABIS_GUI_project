@@ -202,7 +202,7 @@ try {
   try {
     await openPerson('U001')
     const face = person.locator('[data-modality="face"]')
-    await face.getByRole('img', { name: /人脸.*未入库/ }).waitFor(); assert.equal((await face.locator('.enrollment-placeholder').innerText()).trim(), '未入库')
+    await face.getByRole('img', { name: /人脸.*未入库/ }).waitFor(); assert.equal((await face.locator('.enrollment-placeholder').innerText()).trim(), '—')
     assert.equal(await face.getByRole('button').count(), 0); assert.equal(await face.locator('.quality-score').count(), 0)
     for (const [key, quality] of [['left_middle', '83'], ['left_ring', '77']]) {
       const slot = person.locator(`[data-finger="${key}"]`)

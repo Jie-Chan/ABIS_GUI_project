@@ -2,24 +2,30 @@
 import { useRecordsTable } from '@/composables/useRecordsTable'
 import QueryPanel from '@/components/QueryPanel.vue'
 import RecordsFooter from '@/components/RecordsFooter.vue'
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import api from '@/api'
+import { useMock } from '@/api/config'
 import UiIcon from '@/components/UiIcon.vue'
 import ApplicantListImages from '@/components/ApplicantListImages.vue'
 import ApplicantDetailDrawer from '@/components/ApplicantDetailDrawer.vue'
 import QueryDateRange from '@/components/QueryDateRange.vue'
 import { emptyApplicantQuery, useApplicantListStore } from '@/stores/applicants'
 import { useNavigationStore } from '@/stores/navigation'
+import { createDisplayDateTimeFormatter } from '@/utils/datetime'
+import { loadApplicantDisplayConfig } from '@/utils/applicantDisplay'
 
 const appliedUserId = ref('')
 const router = useRouter()
 const listStore = useApplicantListStore()
 const navigation = useNavigationStore()
-const initialPageSize = navigation.getPageSize('applicants')
+const displayConfig = ref(null)
+const initialPageSize = computed(() => navigation.getPageSize('applicants', displayConfig.value?.defaultPageSize))
 const { query, appliedQuery, timeRange } = storeToRefs(listStore)
-const loading = ref(false), error = ref(''), rows = ref([]), total = ref(0)
+const loading = ref(true), error = ref(''), rows = ref([]), total = ref(0)
+const formatApplicantTime = createDisplayDateTimeFormatter(useMock ? undefined : 'Asia/Shanghai')
+const displayTime = value => formatApplicantTime(value, displayConfig.value?.dateTimeFormat)
 const { tableRef, tableMaxHeight } = useRecordsTable(rows)
 let listSequence = 0, detailSequence = 0, restoringSort = false
 const drawerVisible = ref(false), detailLoading = ref(false), detailError = ref(''), detail = ref(null), selectedUserId = ref('')
@@ -29,12 +35,13 @@ function draftQuery() {
 }
 function restoreSort() {
   restoringSort = true
-  const snapshot = appliedQuery.value
+  const snapshot = appliedQuery.value ?? query.value
   if (snapshot?.sortBy && snapshot.sortOrder) tableRef.value?.sort(snapshot.sortBy, snapshot.sortOrder)
   else tableRef.value?.clearSort()
   restoringSort = false
 }
 async function load(params = draftQuery()) {
+  if (!displayConfig.value) return
   const snapshot = { ...params }
   const sequence = ++listSequence
   loading.value = true; error.value = ''
@@ -60,13 +67,14 @@ async function load(params = draftQuery()) {
 }
 function search() { return load({ ...draftQuery(), page: 1 }) }
 function reset() {
-  query.value = { ...emptyApplicantQuery(), pageSize: appliedQuery.value?.pageSize || navigation.getPageSize('applicants') }
+  if (!displayConfig.value) return
+  query.value = { ...emptyApplicantQuery(), pageSize: initialPageSize.value, ...displayConfig.value.defaultSort }
   timeRange.value = []
   return load()
 }
 function changePage(page) { if (appliedQuery.value && page !== appliedQuery.value.page) return load({ ...appliedQuery.value, page }) }
 function changePageSize(pageSize) {
-  return load({ ...(appliedQuery.value || { ...emptyApplicantQuery(), startTime: '', endTime: '' }), page: 1, pageSize })
+  return load({ ...(appliedQuery.value ?? draftQuery()), page: 1, pageSize })
 }
 function changeSort({ prop, order }) {
   if (restoringSort || !appliedQuery.value) return
@@ -99,8 +107,13 @@ onBeforeRouteLeave(() => {
   listStore.scroll = { y: window.scrollY, x: tableRef.value?.$el.querySelector('.el-scrollbar__wrap')?.scrollLeft || 0, bodyY: tableRef.value?.$el.querySelector('.el-scrollbar__wrap')?.scrollTop || 0, restore: true }
 })
 onMounted(async () => {
+  const sequence = listSequence
+  const config = await loadApplicantDisplayConfig()
+  if (sequence !== listSequence) return
+  displayConfig.value = config
   const restoring = listStore.scroll.restore && appliedQuery.value
-  await load(restoring ? appliedQuery.value : { ...draftQuery(), pageSize: initialPageSize }); await nextTick()
+  if (!restoring) query.value = { ...query.value, pageSize: initialPageSize.value, ...config.defaultSort }
+  await load(restoring ? appliedQuery.value : draftQuery()); await nextTick()
   if (listStore.scroll.restore) {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     window.scrollTo(0, listStore.scroll.y)
@@ -121,7 +134,7 @@ onBeforeUnmount(() => { ++listSequence; ++detailSequence })
       <el-form :inline="true" class="applicant-filters query-filters" @submit.prevent="search">
         <el-form-item label="申请人 ID" class="applicant-id-filter"><el-input v-model.trim="query.userId" clearable placeholder="输入完整申请人 ID" @keyup.enter="search"><template #prefix><UiIcon name="search" :size="16" /></template></el-input></el-form-item>
         <el-form-item label="首次注册" class="enrollment-range"><QueryDateRange v-model="timeRange" /></el-form-item>
-        <el-form-item class="query-actions"><el-button type="primary" @click="search"><UiIcon name="search" :size="16" />查询</el-button><el-button @click="reset">重置</el-button></el-form-item>
+        <el-form-item class="query-actions"><el-button type="primary" :disabled="!displayConfig" @click="search"><UiIcon name="search" :size="16" />查询</el-button><el-button :disabled="!displayConfig" @click="reset">重置</el-button></el-form-item>
       </el-form>
       </QueryPanel>
       <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="userId" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配的申请人'" :default-sort="{ prop: appliedQuery?.sortBy || query.sortBy, order: appliedQuery?.sortOrder || query.sortOrder }" border @sort-change="changeSort">
@@ -129,13 +142,13 @@ onBeforeUnmount(() => { ++listSequence; ++detailSequence })
         <el-table-column prop="userId" label="申请人 ID" min-width="105"><template #default="{ row }"><span class="applicant-id">{{ row.userId }}</span></template></el-table-column>
         <el-table-column label="人脸" width="80"><template #default="{ row }"><ApplicantListImages :records="row.records" feature="face" /></template></el-table-column>
         <el-table-column label="指纹" min-width="360"><template #default="{ row }"><ApplicantListImages :records="row.records" feature="finger" /></template></el-table-column>
-        <el-table-column prop="enrolledAt" label="首次注册" min-width="190" sortable="custom" />
-        <el-table-column prop="updatedAt" label="更新时间" min-width="190" sortable="custom"><template #default="{ row }">{{ row.updatedAt || '—' }}</template></el-table-column>
+        <el-table-column prop="enrolledAt" label="首次注册" min-width="190" sortable="custom"><template #default="{ row }">{{ displayTime(row.enrolledAt) }}</template></el-table-column>
+        <el-table-column prop="updatedAt" label="更新时间" min-width="190" sortable="custom"><template #default="{ row }">{{ displayTime(row.updatedAt) }}</template></el-table-column>
         <el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openDetail(row.userId)">查看详情</el-button></template></el-table-column>
       </el-table>
       <RecordsFooter :current-page="appliedQuery?.page || 1" :page-size="appliedQuery?.pageSize || initialPageSize" :total="total" @update:current-page="changePage" @update:page-size="changePageSize" />
     </el-card>
-    <ApplicantDetailDrawer v-model="drawerVisible" :detail="detail" :loading="detailLoading" :error="detailError" @closed="closeDetail" @retry="openDetail(selectedUserId)" @change-log="viewChangeLogs" @opened="restoreDetailPosition" v-model:active-tab="listStore.detailContext.tab" />
+    <ApplicantDetailDrawer v-model="drawerVisible" :detail="detail" :loading="detailLoading" :error="detailError" :format-time="displayTime" :image-preview="displayConfig?.imagePreview" @closed="closeDetail" @retry="openDetail(selectedUserId)" @change-log="viewChangeLogs" @opened="restoreDetailPosition" v-model:active-tab="listStore.detailContext.tab" />
   </div>
 </template>
 <style scoped>

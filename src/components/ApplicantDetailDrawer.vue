@@ -1,18 +1,24 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { FINGER_POSITIONS, fingerLabel } from '@/constants/applicant'
-import { formatLogTime } from '@/utils/log'
+import { formatDisplayDateTime } from '@/utils/datetime'
 import { latestEnrollmentRecord } from '@/utils/applicant'
+import { DEFAULT_APPLICANT_DISPLAY } from '@/utils/applicantDisplay'
 import EnrollmentImage from '@/components/EnrollmentImage.vue'
 const visible = defineModel({ type: Boolean, default: false })
-const props = defineProps({ detail: { type: Object, default: null }, loading: Boolean, error: { type: String, default: '' } })
+const props = defineProps({
+  detail: { type: Object, default: null },
+  loading: Boolean,
+  error: { type: String, default: '' },
+  formatTime: { type: Function, default: formatDisplayDateTime },
+  imagePreview: { type: Object, default: () => DEFAULT_APPLICANT_DISPLAY.imagePreview },
+})
 defineEmits(['retry', 'closed', 'opened', 'change-log'])
 const activeTab = defineModel('activeTab', { type: String, default: 'images' })
 const imageRecord = ref(null)
 const imageVisible = ref(false)
 const faceRecords = computed(() => { const record = latestEnrollmentRecord(props.detail?.records?.filter(record => record.feature === 'face')); return record ? [record] : [] })
 const fingerRecords = computed(() => props.detail?.records?.filter(record => record.feature === 'finger') || [])
-const unmarked = computed(() => fingerRecords.value.filter(record => !FINGER_POSITIONS.some(position => position.key === record.fingerPosition)))
 const fingerSlots = computed(() => FINGER_POSITIONS.map(position => ({ ...position, shortLabel: position.label.slice(position.hand.length), records: fingerRecords.value.filter(record => record.fingerPosition === position.key) })))
 watch([visible, () => props.detail], () => { imageVisible.value = false; imageRecord.value = null })
 function chosen(slot) { return latestEnrollmentRecord(slot.records) }
@@ -25,8 +31,8 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
       <template v-else-if="detail">
         <el-descriptions :column="3" border class="applicant-summary">
           <el-descriptions-item label="申请人 ID"><span class="applicant-id">{{ detail.userId }}</span></el-descriptions-item>
-          <el-descriptions-item label="首次注册">{{ detail.enrolledAt }}</el-descriptions-item>
-          <el-descriptions-item label="更新时间">{{ detail.updatedAt || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="首次注册">{{ formatTime(detail.enrolledAt) }}</el-descriptions-item>
+          <el-descriptions-item label="更新时间">{{ formatTime(detail.updatedAt) }}</el-descriptions-item>
         </el-descriptions>
         <el-tabs v-model="activeTab" class="applicant-detail-tabs">
           <el-tab-pane label="当前入库图像" name="images">
@@ -38,7 +44,7 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
               <EnrollmentImage :record="record" @open="openImage" />
             </article>
           </div>
-          <div v-else class="face-records"><article class="image-record"><div class="enrollment-placeholder face-placeholder" role="img" :aria-label="`申请人 ${detail.userId} · 人脸 · 未入库`">未入库</div></article></div>
+          <div v-else class="face-records"><article class="image-record"><div class="enrollment-placeholder face-placeholder" role="img" :aria-label="`申请人 ${detail.userId} · 人脸 · 未入库`">—</div></article></div>
         </section>
         <section class="biometric-group" data-modality="finger">
           <h2>指纹</h2>
@@ -52,14 +58,13 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
                 </article>
               </div>
             </div>
-            <div v-if="unmarked.length" class="unmarked-group"><h3>指位未标注</h3><div class="finger-grid"><article v-for="(record, index) in unmarked" :key="`${record.imageUrl}-${index}`" class="image-record"><EnrollmentImage :record="record" @open="openImage" /></article></div></div>
         </section>
         </div>
           </el-tab-pane>
           <el-tab-pane label="入库变更记录" name="changes">
             <el-table :data="detail.changes || []" class="enrollment-changes" empty-text="暂无已记录的入库变更" border>
               <el-table-column label="操作类型" min-width="125"><template #default="{ row }">{{ row.feature === 'face' ? '人脸' : '指纹' }}{{ row.operation }}</template></el-table-column>
-              <el-table-column label="生效时间" min-width="200"><template #default="{ row }">{{ formatLogTime(row.effectiveAt) }}</template></el-table-column>
+              <el-table-column label="生效时间" min-width="200"><template #default="{ row }">{{ formatTime(row.effectiveAt) }}</template></el-table-column>
               <el-table-column label="指位数" width="80"><template #default="{ row }">{{ row.fingerCount ?? '—' }}</template></el-table-column>
               <el-table-column label="操作" width="100" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="$emit('change-log', row)">查看日志</el-button></template></el-table-column>
             </el-table>
@@ -69,13 +74,21 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
       <el-skeleton v-else-if="loading" :rows="5" animated />
     </div>
   </el-drawer>
-  <el-dialog v-model="imageVisible" title="入库图像详情" width="620px" class="enrollment-preview" align-center append-to-body>
+  <el-dialog
+    v-model="imageVisible"
+    title="入库图像详情"
+    :width="imagePreview.width"
+    :style="{ '--preview-image-max-height': `${imagePreview.maxImageHeight}px` }"
+    class="enrollment-preview"
+    align-center
+    append-to-body
+  >
     <template v-if="imageRecord">
       <EnrollmentImage :record="imageRecord" large :show-quality="false" />
       <el-descriptions :column="1" border class="image-metadata">
         <el-descriptions-item label="申请人 ID">{{ imageRecord.userId }}</el-descriptions-item>
         <el-descriptions-item label="质量分"><span class="preview-quality"><span class="quality-value">{{ Number.isFinite(imageRecord.qualityScore) ? imageRecord.qualityScore : '—' }}</span><span v-if="!Number.isFinite(imageRecord.qualityScore)" class="quality-note">未提供</span></span></el-descriptions-item>
-        <el-descriptions-item label="图像更新时间">{{ formatLogTime(imageRecord.updatedAt) }}</el-descriptions-item>
+        <el-descriptions-item label="图像更新时间">{{ formatTime(imageRecord.updatedAt) }}</el-descriptions-item>
         <el-descriptions-item v-if="imageRecord.feature === 'finger'" label="指位">{{ fingerLabel(imageRecord.fingerPosition) }}</el-descriptions-item>
       </el-descriptions>
     </template>
@@ -93,11 +106,12 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
 .applicant-id { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; overflow-wrap: anywhere; }
 .biometric-group { min-width: 0; margin-top: 12px; }
 .biometric-group h2 { margin: 0 0 12px; font-size: 16px; }
-.face-records { display: grid; gap: 12px; }
+.biometric-group[data-modality="face"] { display: grid; grid-template-rows: auto 1fr; }
+.face-records { display: grid; align-content: center; gap: 12px; }
 .image-record,.finger-slot { min-width: 0; padding: 8px; border: 1px solid var(--abis-border); border-radius: 8px; background: #fff; }
 .finger-slot.is-empty { border-style: dashed; background: #fbfcfe; }
 p { overflow-wrap: anywhere; }
-.hand-group h3,.unmarked-group h3 { margin: 12px 0 8px; font-size: 13px; }
+.hand-group h3 { margin: 12px 0 8px; font-size: 13px; }
 .finger-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; }
 .finger-slot h4 { margin: 0 0 8px; font-size: 12px; }
 .finger-slot :deep(.enrollment-image),.finger-placeholder { height: var(--finger-preview-height); }
@@ -108,10 +122,10 @@ p { overflow-wrap: anywhere; }
 .preview-quality { display: inline-flex; align-items: baseline; gap: 6px; }
 .preview-quality .quality-value { font-weight: 600; font-variant-numeric: tabular-nums; }
 .preview-quality .quality-note { color: var(--abis-muted); font-size: 12px; }
-:global(.enrollment-preview) { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); margin-block: 16px; }
+:global(.enrollment-preview) { display: flex; flex-direction: column; max-width: calc(100% - 32px); max-height: calc(100dvh - 32px); margin-block: 16px; }
 :global(.enrollment-preview .el-dialog__header), :global(.enrollment-preview .el-dialog__footer) { flex-shrink: 0; }
 :global(.enrollment-preview .el-dialog__body) { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-:global(.enrollment-preview .large) { height: min(42dvh, 360px); min-height: 120px; flex-shrink: 1; }
+:global(.enrollment-preview .large) { height: min(55dvh, var(--preview-image-max-height)); min-height: min(120px, var(--preview-image-max-height)); flex-shrink: 1; }
 @media(min-width:1101px) and (min-height:821px) {
   .current-images { --finger-preview-height: 170px; }
 }
@@ -125,8 +139,8 @@ p { overflow-wrap: anywhere; }
   .current-images { --face-preview-height: 96px; grid-template-columns: minmax(0,1fr); gap: 8px; }
   .biometric-group { margin-top: 0; }
   .biometric-group h2 { margin-bottom: 8px; }
-  .hand-group h3,.unmarked-group h3 { margin: 8px 0 6px; }
+  .hand-group h3 { margin: 8px 0 6px; }
   .finger-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .face-records { grid-template-columns: minmax(0,168px); }
+  .face-records { grid-template-columns: minmax(0,168px); justify-content: center; }
 }
 </style>

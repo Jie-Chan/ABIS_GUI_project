@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { SESSION_EXPIRED_EVENT, TOKEN_KEY } from '../config'
+import { applicantDetailRecord, applicantListRecord } from './applicantImages'
 import { ROLE } from '@/constants/roles'
 import { OPTIONAL_ACCOUNT_FIELDS } from '@/utils/account'
 
@@ -86,6 +87,7 @@ async function json(config) {
 
 const get = (url, params, signal) => json({ method: 'get', url, params, signal })
 const send = (method, url, data) => json({ method, url, data })
+const getUserImage = params => get('/images/current', query(params, ['userId', 'feature', 'fingerPosition']))
 
 async function confirmOperation(method, url, data) {
   const result = await send(method, url, data)
@@ -171,10 +173,15 @@ export default {
   resetPassword: id => send('post', `${accountPath(id)}/reset-password`),
 
   async listApplicants(params) {
-    return page(await get('/applicants', query(params, [...PAGE, ...TIME_AND_SORT, 'userId'])))
+    const result = page(await get('/applicants', query(params, [...PAGE, ...TIME_AND_SORT, 'userId'])))
+    return { ...result, items: await Promise.all(result.items.map(applicantListRecord)) }
   },
-  getApplicant: userId => get(`/applicants/${encodeURIComponent(userId)}`),
-  getUserImage: params => get('/images/current', query(params, ['userId', 'feature', 'fingerPosition'])),
+  async getApplicant(userId) {
+    const detail = await get(`/applicants/${encodeURIComponent(userId)}`)
+    if (detail.userId !== userId) throw new Error('申请人详情的 ID 与所选申请人不一致')
+    return applicantDetailRecord(detail)
+  },
+  getUserImage,
 
   async listLogs(params) {
     const { items, total, serverTime } = page(await get('/logs', query(params, [...PAGE, ...LOG_FILTERS])))

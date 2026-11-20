@@ -1,0 +1,12 @@
+{
+  "dateTimeFormat": "YYYY-MM-DD HH:mm:ss",
+  "imagePreview": {
+    "width": 780,
+    "maxImageHeight": 480
+  },
+  "defaultPageSize": 20,
+  "defaultSort": {
+    "sortBy": "enrolledAt",
+    "sortOrder": "descending"
+  }
+}

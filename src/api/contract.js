@@ -32,7 +32,7 @@
  * @property {string} enrolledAt 首次人脸注册成功时间，整人重采保留历史值
  * @property {string|null} updatedAt 首次采集之后最近一次成功注册或删除；仅首次采集时为 null
  * @property {Array<{changeId:string,userId:string,operation:string,feature:string,effectiveAt:string,fingerCount:number|null,requestId:string,requestIds:string[]}>} [changes] 已生效入库变更；requestId 精确定位本次请求，requestIds 仅含自身用于兼容
- * @property {EnrollmentRecord[]} [records] 详情和列表统计使用相同的当前有效记录
+ * @property {EnrollmentRecord[]} [records] 列表记录用于显示缩略图，详情记录用于显示当前入库原图和质量分
  */
 
 /**
@@ -41,10 +41,10 @@
  * @property {string} [recordId] Mock 内部组织图像记录用的编号，不展示或作为正式接口、数据库的新增字段要求；正式取图复用 userId、模态、指位及已有存储引用
  * @property {'face'|'finger'} feature
  * @property {number|null} [qualityScore] 图像记录质量分，0 为有效值，缺失不推断
- * @property {string|null} [fingerPosition] 指位枚举；缺失显示指位未标注
- * @property {string} enrolledAt ABIS 确认注册成功的时间
- * @property {string} updatedAt 最近成功改变此记录的时间
- * @property {string|null} imageUrl 每条记录绑定的本地样例图像；缺失/加载失败不删除记录
+ * @property {string|null} [fingerPosition] 已知指位枚举，缺失为 null
+ * @property {string|null} enrolledAt ABIS 确认注册成功的时间
+ * @property {string|null} updatedAt 最近成功改变此记录的时间
+ * @property {string|null} imageUrl 每条记录的浏览器图像地址；缺失或加载失败保留记录
  * @property {string|null} requestId 可明确关联的入库请求，预置记录可为空
  */
 
