@@ -1,13 +1,14 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { HOST_RESOURCES_PATH, HOST_RESOURCE_HOSTS, HOST_RESOURCE_RANGES } from '../../src/constants/hostResources.js'
+import { HOST_RESOURCES_PATH, HOST_RESOURCE_RANGES } from '../../src/constants/hostResources.js'
+import { sampleHost, stubHealth, testHosts } from './host-overview-fixture.mjs'
 
 const base = new URL(process.env.ABIS_PREVIEW_URL || 'http://127.0.0.1:5186').origin
 const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Shanghai', locale: 'zh-CN', reducedMotion: 'reduce' })
 const end = new Date('2026-11-19T02:00:00Z')
 const errors = [], reads = [], unexpected = []
-const host = HOST_RESOURCE_HOSTS[0]
+const host = sampleHost(testHosts[0])
 const sample = (offset, cpuPercent) => ({
   collectedAt: new Date(end.getTime() - offset).toISOString(), cpuPercent, cpuUserPercent: cpuPercent / 2,
   cpuSystemPercent: 0.25, cpuIowaitPercent: 0, memoryPercent: 40, memoryUsedGiB: 12, memoryTotalGiB: 32,
@@ -24,10 +25,12 @@ const button = name => page.getByRole('button', { name, exact: true })
 const rangeSelect = page.getByRole('combobox', { name: '历史范围', exact: true })
 const cards = page.locator('.metric-card')
 const cpu = cards.first()
-const firstRow = page.locator('[data-host-id="app-1"]')
-const overviewCpu = firstRow.locator('[data-metric="cpuPercent"] .host-metric-value')
+const hostToggle = id => page.locator('[data-host-id="' + id + '"] .host-toggle')
+const detail = page.locator('#host-detail')
+const overviewCpu = detail.locator('[data-metric="cpuPercent"] .host-metric-value')
 const currentCpu = cpu.locator('.metric-current strong')
-const status = firstRow.locator('.host-sample-state')
+const status = detail.locator('.monitor-detail-header .monitor-feedback.is-error')
+const counts = () => page.locator('.status-overview .summary-count').allTextContents()
 const pass = name => console.log('PASS', name)
 const paint = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 const waitForRead = range => page.waitForResponse(response => response.url().startsWith(endpoint) && rangeOf(response.url()) === range)
@@ -36,9 +39,12 @@ const choose = range => after(range, () => rangeSelect.selectOption(range))
 const chartPaths = () => cpu.locator('.metric-line').evaluateAll(nodes => nodes.map(node => node.getAttribute('d')))
 const go = path => page.evaluate(path => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(path), path)
 
+const healthEndpoint = await stubHealth(page, base)
 page.on('pageerror', error => errors.push(error.message))
 page.on('request', request => {
-  if (['fetch', 'xhr'].includes(request.resourceType()) && !request.url().startsWith(endpoint)) unexpected.push(request.url())
+  if (['fetch', 'xhr'].includes(request.resourceType()) && !request.url().startsWith(endpoint)
+    && request.url() !== base + '/config/console-display.json'
+    && !request.url().startsWith(healthEndpoint)) unexpected.push(request.url())
 })
 await page.route(url => url.origin === base && url.pathname === HOST_RESOURCES_PATH, async route => {
   const range = rangeOf(route.request().url())
@@ -52,7 +58,10 @@ await page.route(url => url.origin === base && url.pathname === HOST_RESOURCES_P
     await hold30d
   }
   await route.fulfill({
-    json: { items: [{ ...mapped, sample: latest, history, ...(range === failedRange ? { historyError: true } : {}) }] },
+    json: {
+      hosts: testHosts.map(host => ({ ...host, mapped: host.hostId === mapped.id })),
+      items: [{ ...mapped, connectionStatus: 'online', sample: latest, history, ...(range === failedRange ? { historyError: true } : {}) }],
+    },
     headers: { Date: end.toUTCString() },
   })
 })
@@ -66,14 +75,45 @@ try {
   await page.waitForURL('**/monitor')
   await button('监控').click()
   await page.getByRole('menuitem', { name: '主机资源', exact: true }).click()
-  await firstRow.getByText('42.25%', { exact: true }).waitFor()
-  assert.equal(await rangeSelect.count(), 0)
-  assert.equal(await page.getByText('未接入', { exact: true }).count(), 7)
-  await button(host.name).click()
+  await detail.getByText('42.25%', { exact: true }).first().waitFor()
+  assert.equal(await hostToggle(host.id).getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(await counts(), ['8', '1', '0', '7'])
   assert.equal(await rangeSelect.inputValue(), '1h')
   assert.deepEqual(await rangeSelect.locator('option').allTextContents(), ['近 1 小时', '近 12 小时', '近 24 小时', '近 7 天', '近 30 天'])
   await button('延迟').click()
   await choose('1w')
+  const expandedWidth = (await cpu.locator('svg').boundingBox()).width
+  const readsBeforeCollapse = reads.length
+  const collapse = button('收起主机列表')
+  const expand = detail.getByRole('button', { name: '展开主机列表', exact: true })
+  assert.equal(await page.locator('.roster-title').innerText(), '主机列表')
+  assert.equal(await collapse.innerText(), '')
+  await collapse.press('Enter')
+  await paint()
+  assert.equal(await expand.getAttribute('aria-expanded'), 'false')
+  assert.equal(await expand.getAttribute('title'), '展开主机列表')
+  assert.equal((await expand.innerText()).trim(), '主机列表')
+  assert.equal(await expand.evaluate(node => node === document.activeElement), true)
+  assert.equal(await page.locator('.host-directory').isVisible(), false)
+  assert.equal(await hostToggle(host.id).isVisible(), false)
+  const layoutBounds = await page.locator('.host-layout').boundingBox()
+  const detailBounds = await detail.boundingBox()
+  assert.equal(detailBounds.x, layoutBounds.x)
+  assert.equal(detailBounds.width, layoutBounds.width)
+  const expandBounds = await expand.boundingBox()
+  const titleBounds = await detail.locator('.monitor-detail-header h2').boundingBox()
+  assert.ok(expandBounds.x + expandBounds.width < titleBounds.x)
+  assert.ok((await cpu.locator('svg').boundingBox()).width > expandedWidth)
+  assert.equal(await rangeSelect.inputValue(), '1w')
+  assert.equal(await button('延迟').getAttribute('aria-pressed'), 'true')
+  await page.keyboard.press('Space')
+  await paint()
+  assert.equal(await collapse.evaluate(node => node === document.activeElement), true)
+  assert.equal(await hostToggle(host.id).getAttribute('aria-pressed'), 'true')
+  assert.equal(await rangeSelect.inputValue(), '1w')
+  assert.equal(reads.length, readsBeforeCollapse)
+  assert.equal((await cpu.locator('svg').boundingBox()).width, expandedWidth)
+  pass('the directory hides completely and reopens from the detail header by keyboard, preserving the host, range and disk mode')
   assert.equal(await button('延迟').getAttribute('aria-pressed'), 'true')
   assert.equal(await overviewCpu.innerText(), '42.25%')
   assert.equal(await currentCpu.innerText(), '42.25%')
@@ -96,6 +136,9 @@ try {
   failedRange = '1w'
   await after('1w', () => page.clock.fastForward(60000))
   assert.match(await status.innerText(), /读取趋势失败/)
+  assert.deepEqual(await counts(), ['8', '1', '0', '7'])
+  assert.equal(await page.locator('.summary-note').count(), 0)
+  assert.equal(await page.locator('.monitor-summary .monitor-retry').count(), 0)
   assert.deepEqual(await chartPaths(), paths)
   assert.equal(await currentCpu.innerText(), '42.25%')
   failedRange = undefined
@@ -111,11 +154,15 @@ try {
   failedRange = '12h'
   await choose('12h')
   assert.equal(await page.locator('.metric-line').count(), 0)
-  assert.equal(await page.getByText('读取趋势失败', { exact: true }).count(), 5)
+  assert.equal(await page.getByText('读取趋势失败', { exact: true }).count(), 1)
+  assert.equal(await page.getByText('暂无可用趋势', { exact: true }).count(), 4)
   assert.equal(await currentCpu.innerText(), '42.25%')
   failedRange = undefined
-  await after('12h', () => button('重试').click())
+  await after('12h', () => detail.getByRole('button', { name: '重试', exact: true }).click())
+  assert.equal(await hostToggle(host.id).getAttribute('aria-pressed'), 'true')
   assert.equal(await status.count(), 0)
+  assert.equal(await rangeSelect.inputValue(), '12h')
+  assert.equal(await button('延迟').getAttribute('aria-pressed'), 'true')
   assert.deepEqual(await cpu.locator('text.axis').first().locator('tspan').allTextContents(), ['22:00', '11/18'])
   pass('polling and retry retain range and disk mode; empty and failed windows preserve minute values without borrowing another range')
 
@@ -142,19 +189,20 @@ try {
   assert.equal(await currentCpu.innerText(), '42.25%')
   assert.equal(await overviewCpu.innerText(), '42.25%')
   assert.equal(await button('延迟').getAttribute('aria-pressed'), 'true')
-  await button(host.name).click()
+  await hostToggle('app-2').click()
+  assert.equal(await rangeSelect.count(), 0)
   const readsBefore = reads.length
   await after('1h', () => page.clock.fastForward(60000))
   assert.deepEqual(reads.slice(readsBefore), ['1h'])
-  pass('a superseded 30-day response cannot overwrite 1-hour charts or minute values, and collapsed polling still runs once')
+  pass('a superseded 30-day response cannot overwrite 1-hour charts or minute values, and polling continues on an unmapped selection')
 
-  mapped = HOST_RESOURCE_HOSTS[1]
+  mapped = sampleHost(testHosts[1])
   await go('/monitor')
   await page.waitForURL(`${base}/monitor`)
   await go('/host-resources?hostId=app-2')
-  await button(mapped.name).waitFor()
-  assert.equal(await button(mapped.name).getAttribute('aria-expanded'), 'true')
-  assert.equal(await button(host.name).count(), 0)
+  await hostToggle(mapped.id).waitFor()
+  assert.equal(await hostToggle(mapped.id).getAttribute('aria-pressed'), 'true')
+  assert.equal(await hostToggle(host.id).locator('.host-status').innerText(), '未接入')
   assert.deepEqual(errors, [])
   assert.deepEqual(unexpected, [])
   pass('a different returned host mapping controls connection, expansion and deep links without a client-side host binding')

@@ -71,31 +71,47 @@
  */
 
 /**
- * @typedef {Object} MonitorMetrics
- * @property {boolean} cdcHealthy
- * @property {boolean} cdcReady
- * @property {number}  galleryTotalSize
- * @property {'VALID'|'INVALID'} licenseStatus
+ * @typedef {{'zh-CN': string, 'en-US'?: string}} LocalizedName
+ */
+
+/**
+ * @typedef {Object} HostDirectoryEntry
+ * @property {string} hostId 配置中的稳定主机 ID
+ * @property {LocalizedName} displayName
+ * @property {string} [ip]
+ * @property {'application'|'algorithm'|'storage'} [group]
+ * @property {boolean} mapped 是否已配置采集映射
  */
 
 /**
  * @typedef {Object} MonitorItem
- * @property {string} key
- * @property {string} name
- * @property {MonitorHost} [host] 算法分组共用的 VM
- * @property {Array<{id: string, name?: string, status: 'normal'|'abnormal'|'unknown', host?: MonitorHost, lastProbeAt?: string|null, reason?: string|null}>} instances 按实例统计，最近探测及原因来自该实例，缺失不使用全局更新时间填充
- * @property {MonitorMetrics} [metrics]  可选原始指标，当前监控界面不展示授权或底库信息
- *
- * ⚠ metrics **不保证存在**：非算法服务对象上它可能是缺失的键，
- *   也可能是存在但为 undefined 的键（取决于适配器是否经过序列化边界）。
- *   消费方一律按真值判断（`if (item.metrics)`），不得使用 `'metrics' in item`。
+ * @property {string} serviceId
+ * @property {Array<{hostId: string, displayName: LocalizedName, ip?: string, status: 'normal'|'running'|'abnormal'|'unknown'}>} instances 按主机名录顺序排列。已配置容器缺少映射、记录或无法确认状态时为 unknown
+ */
+
+/**
+ * @typedef {Object} ContainerHistoryPoint
+ * @property {string} collectedAt 带时区的 ISO 8601 采集时间
+ * @property {number|null} cpuPercent
+ * @property {number|null} memoryUsedMiB
+ * @property {number|null} netRxBps
+ * @property {number|null} netTxBps
+ */
+
+/**
+ * @typedef {Object} MonitorTrend
+ * @property {string} serviceId
+ * @property {'1h'|'12h'|'24h'|'1w'|'30d'} range 请求的容器趋势档位
+ * @property {string} windowEnd 近一小时历史窗口终点
+ * @property {Array<{hostId: string, points: ContainerHistoryPoint[], failed?: boolean}>} history 各实例保留自己的采集时刻及查询失败标记
+ * @property {boolean} [failed] 部分或全部实例的历史读取失败
  */
 
 /**
  * @typedef {Object} MonitorHost
  * @property {string} id 服务与资源共用的固定主机或 VM 标识
  * @property {string} name
- * @property {string} ip
+ * @property {string} [ip]
  */
 
 /**
@@ -268,8 +284,8 @@
  * @property {(id: number) => Promise<{temporaryPassword?: string}|void>} resetPassword
  * @property {() => Promise<{face: number, finger: number}>} getThresholds
  * @property {(payload: {face?: number, finger?: number}) => Promise<{face: number, finger: number}>} updateThresholds
- * @property {() => Promise<{items: MonitorItem[], fetchedAt: string}>} getHealth
- * @property {(options?: {range?: '1h'|'12h'|'24h'|'1w'|'30d', signal?: AbortSignal}) => Promise<{items: Array<MonitorHost & {sample: HostResourceSample|null, history: HostResourceSample[], sampleError?: boolean, historyError?: boolean}>, windowEnd?: string|null}>} getHostResources sample 始终为最近一小时的最新分钟点。history 为所选范围的升序记录。错误标记区分查询失败与成功空窗，Mock 从响应 Date 取窗口终点
+ * @property {(options?: {serviceId?: string|null, range?: '1h'|'12h'|'24h'|'1w'|'30d', signal?: AbortSignal}) => Promise<{items: MonitorItem[], fetchedAt: string, trend?: MonitorTrend, statusError?: boolean}>} getHealth 仅在传入服务 ID 时按筛选档位读取该服务的历史，默认 1h，所有已接入主机的容器状态读取失败时返回 statusError
+ * @property {(options?: {range?: '1h'|'12h'|'24h'|'1w'|'30d', signal?: AbortSignal}) => Promise<{hosts: HostDirectoryEntry[], items: Array<MonitorHost & {connectionStatus?: 'online'|'offline'|'unknown', connectionError?: boolean, sample: HostResourceSample|null, history: HostResourceSample[], sampleError?: boolean, historyError?: boolean}>, windowEnd?: string|null}>} getHostResources hosts 为完整目录，items 仅含已接入的主机。connectionError 表示无法读取 Beszel 主机连接状态。sample 为最新分钟点，history 为所选范围的升序记录
  * @property {() => Promise<{scenario: RecaptureScenario, userId: string}>} getRecaptureScenario 仅 Mock；HTTP 适配器明确拒绝
  * @property {(scenario: RecaptureScenario) => Promise<{scenario: RecaptureScenario, userId: string}>} setRecaptureScenario 仅 Mock，切换当前会话的共享业务快照，default 恢复完整的默认快照
  * @property {(params?: LogQueryParams) => Promise<{total: number, items: LogRecord[], serverTime: string}>} listLogs serverTime 为本次响应计算使用的带时区 ISO 8601 服务端时间；未结束请求以此校准并用 performance.now() 累计

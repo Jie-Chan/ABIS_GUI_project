@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { SESSION_EXPIRED_EVENT, TOKEN_KEY } from '../config'
+import { readHealth, readHostResources } from '../monitoring'
 import { applicantDetailRecord, applicantListRecord } from './applicantImages'
 import { ROLE } from '@/constants/roles'
 import { OPTIONAL_ACCOUNT_FIELDS } from '@/utils/account'
@@ -212,8 +213,8 @@ export default {
   getThresholds: () => get('/thresholds'),
   updateThresholds: ({ face, finger }) => send('patch', '/thresholds', { face, finger }),
 
-  getHealth: unavailable,
-  getHostResources: unavailable,
+  getHealth: options => readHealth(options, localStorage.getItem(TOKEN_KEY)),
+  getHostResources: options => readHostResources(options, localStorage.getItem(TOKEN_KEY)),
   getRecaptureScenario: unavailable,
   setRecaptureScenario: unavailable,
 }

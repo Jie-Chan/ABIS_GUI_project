@@ -6,6 +6,62 @@
     "tokenEnv": "ABIS_BESZEL_TOKEN"
   },
   "hosts": [
-    { "hostId": "app-1", "systemId": "vgrg02yzsr69lc7" }
+    {
+      "hostId": "app-1",
+      "displayName": { "zh-CN": "应用服务器 01", "en-US": "Application Server 01" },
+      "ip": "10.200.51.121",
+      "systemId": "kyko4g04ez19xq7",
+      "services": {
+	      "face": "emptech-abis-face", "fingerprint": "emptech-abis-finger", "abis-system": "emptech-abis-system", "gateway": "emptech-abis-gateway", "postgresql": "emptech-abis-postgres", "minio": "emptech-abis-minio"}
+    },
+    {
+      "hostId": "app-2",
+      "displayName": { "zh-CN": "应用服务器 02", "en-US": "Application Server 02" },
+      "ip": "10.200.51.30",
+      "systemId": "gf4ps8686yrud6e",
+      "services": { "abis-system": "abis-system", "gateway": null }
+    },
+    {
+      "hostId": "algorithm-vm-1",
+      "displayName": { "zh-CN": "算法服务 VM1", "en-US": "Algorithm Service VM1" },
+      "ip": "10.200.51.58",
+      "systemId": "isk5pirtupwa6n1",
+      "services": { "face": null, "fingerprint": null }
+    },
+    {
+      "hostId": "algorithm-vm-2",
+      "displayName": { "zh-CN": "算法服务 VM2", "en-US": "Algorithm Service VM2" },
+      "ip": "10.200.51.124",
+      "systemId": null,
+      "services": { "face": null, "fingerprint": null }
+    },
+    {
+      "hostId": "database-vm-1",
+      "displayName": { "zh-CN": "PostgreSQL VM1", "en-US": "PostgreSQL VM1" },
+      "ip": "10.200.51.125",
+      "systemId": null,
+      "services": { "postgresql": null }
+    },
+    {
+      "hostId": "database-vm-2",
+      "displayName": { "zh-CN": "PostgreSQL VM2", "en-US": "PostgreSQL VM2" },
+      "ip": "10.200.51.126",
+      "systemId": null,
+      "services": { "postgresql": null }
+    },
+    {
+      "hostId": "database-vm-3",
+      "displayName": { "zh-CN": "PostgreSQL VM3", "en-US": "PostgreSQL VM3" },
+      "ip": "10.200.51.127",
+      "systemId": null,
+      "services": { "postgresql": null }
+    },
+    {
+      "hostId": "minio-vm",
+      "displayName": { "zh-CN": "MinIO VM", "en-US": "MinIO VM" },
+      "ip": "10.200.51.128",
+      "systemId": null,
+      "services": { "minio": null }
+    }
   ]
 }

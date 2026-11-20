@@ -5,6 +5,7 @@ import { ElMessageBox, ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { ROLE_LABEL } from '@/constants/roles'
 import { NAV_ITEMS, APP_NAME } from '@/constants/nav'
+import { monitorText } from '@/locales/monitor'
 import BrandMark from '@/components/BrandMark.vue'
 import UiIcon from '@/components/UiIcon.vue'
 import ProfileDialog from '@/components/ProfileDialog.vue'
@@ -31,7 +32,7 @@ const settingsPages = new Set(['threshold', 'accounts'])
 const primaryNavItems = computed(() => navItems.value.filter((item) => !settingsPages.has(item.name) && !monitorPages.has(item.name)))
 const settingsNavItems = computed(() => navItems.value.filter((item) => settingsPages.has(item.name)))
 const isSettingsPage = computed(() => settingsPages.has(route.name))
-const isRecordsWorkspace = computed(() => ['applicants', 'logs', 'audits', 'accounts', 'host-resources'].includes(route.name))
+const isRecordsWorkspace = computed(() => isMonitorPage.value || ['applicants', 'logs', 'audits', 'accounts'].includes(route.name))
 
 const currentTitle = computed(() => route.meta.title || '')
 const roleLabel = computed(() => ROLE_LABEL[auth.role] || '角色未识别')
@@ -70,9 +71,18 @@ async function handleLogout() {
         <BrandMark /><strong>ABIS</strong><span>{{ title.replace(/^ABIS\s*/, '') }}</span>
       </div>
       <nav class="primary-navigation" aria-label="控制台导航">
-        <el-dropdown v-if="monitorNavItems.length" trigger="click" popper-class="settings-menu monitor-menu" @command="name => router.push({ name })">
-          <button class="settings-trigger monitor-trigger" :class="{ 'is-active': isMonitorPage }" type="button"><UiIcon name="monitor" /><span>监控</span><UiIcon class="settings-chevron" name="arrow" :size="12" /></button>
-          <template #dropdown><el-dropdown-menu><el-dropdown-item v-for="item in monitorNavItems" :key="item.name" :command="item.name" :class="{ 'is-active': route.name === item.name }">{{ item.label }}</el-dropdown-item></el-dropdown-menu></template>
+        <el-dropdown v-if="monitorNavItems.length" trigger="click" placement="bottom-start" :show-arrow="false"
+          popper-class="monitor-menu" @command="name => router.push({ name })">
+          <button class="settings-trigger monitor-trigger" :class="{ 'is-active': isMonitorPage }" type="button"><UiIcon name="monitor" /><span>{{ monitorText('nav.monitor') }}</span><UiIcon class="settings-chevron" name="arrow" :size="12" /></button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-for="item in monitorNavItems" :key="item.name" :command="item.name"
+                :class="{ 'is-active': route.name === item.name }" :aria-current="route.name === item.name ? 'page' : undefined">
+                <UiIcon :name="item.name === 'monitor' ? 'pulse' : 'server'" :size="18" />
+                <span>{{ item.label }}</span>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
         </el-dropdown>
         <el-menu :default-active="route.name" mode="horizontal" :ellipsis="false" menu-trigger="click" router>
           <el-menu-item v-for="item in primaryNavItems" :key="item.name" :index="item.name" :route="{ name: item.name }">

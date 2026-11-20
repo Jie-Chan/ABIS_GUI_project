@@ -139,9 +139,9 @@ ABIS_PROXY_TARGET=http://后端IP:端口
 npm run dev:integration
 ```
 
-打开 `http://localhost:5187/login` 并使用后端账号。Vite 把浏览器的 `/abis-admin/` 请求转发到配置的目标。换地址后重新启动 Vite。
+打开 `http://localhost:5187/login` 并使用后端账号。登录后默认打开申请人列表。Vite 将登录、账户、申请人与图像、请求日志、审计和匹配阈值请求转发到 ABIS。
 
-联调模式接入同步 ABIS 的登录、会话、账户、申请人与图像、请求日志、审计和匹配阈值。登录后默认打开申请人列表。服务状态和主机资源在 Mock 模式中可查看，启动命令为 `npm run dev:mock`。
+通过「监控」菜单打开「服务状态」和「主机资源」。Vite 校验 ABIS 会话后从 Beszel 读取数据。主机及容器映射位于 `config/beszel.json`。在 `.env.integration.local` 中保留 `ABIS_PROXY_TARGET`，并加入 `ABIS_BESZEL_USERNAME` 和 `ABIS_BESZEL_PASSWORD`，或配置 `ABIS_BESZEL_TOKEN`。更新配置后重启 Vite。
 
 ## 构建
 

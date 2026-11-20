@@ -5,39 +5,77 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api from '@/api'
+import { DEFAULT_HOST_RESOURCE_RANGE, HOST_RESOURCE_RANGES } from '@/constants/hostResources'
 import { MONITOR_REFRESH_INTERVAL_MS } from '@/constants/monitor'
+import { monitorText } from '@/locales/monitor'
 
 export const useMonitorStore = defineStore('monitor', () => {
   const items = ref([])
   const fetchedAt = ref('')
   const loading = ref(false)
   const error = ref('')
+  const serviceId = ref(null)
+  const rangeId = ref(DEFAULT_HOST_RESOURCE_RANGE)
+  const trend = ref(null)
+  const trendError = ref(false)
+  const snapshots = new Map()
 
   let timer = null
-  let sequence = 0
   let pending = null
 
+  function applyTrend(next, request) {
+    const { serviceId, range, key } = request
+    const previous = snapshots.get(key)
+    const matches = next?.serviceId === serviceId && next.range === range && Number.isFinite(Date.parse(next.windowEnd))
+      && Array.isArray(next.history) && next.history.every(series => Array.isArray(series?.points))
+    trendError.value = !matches || Boolean(next.failed)
+    if (!matches) {
+      trend.value = previous ?? null
+      return
+    }
+    if (next.failed && previous) {
+      if (next.history.every(series => series.failed) || !next.history.some(series => series.failed || series.points.length)) {
+        trend.value = previous
+        return
+      }
+      const saved = new Map(previous.history.map(series => [series.hostId, series.points]))
+      next = { ...next, history: next.history.map(series => series.failed && saved.has(series.hostId)
+        ? { ...series, points: saved.get(series.hostId) }
+        : series) }
+    }
+    trend.value = next
+    if (!next.failed || next.history.some(series => series.points.length)) snapshots.set(key, next)
+  }
+
   function refresh() {
-    // 后台轮询不抢占仍在执行的读取；停用后的旧请求不阻塞重新进入页面。
-    if (pending?.sequence === sequence) return pending.promise
-    const current = ++sequence
+    if (pending) return pending.promise
+    const requestedService = serviceId.value
+    const range = rangeId.value
+    const controller = new AbortController()
     loading.value = true
-    const request = { sequence: current, promise: null }
+    const request = { controller, serviceId: requestedService, range, key: `${requestedService}:${range}`, promise: null }
     pending = request
     request.promise = (async () => {
       try {
-        const result = await api.getHealth()
-        if (current !== sequence) return
+        const result = await api.getHealth({ serviceId: requestedService, range, signal: controller.signal })
+        if (pending !== request) return
         items.value = result.items
         fetchedAt.value = result.fetchedAt
-        // 已中断的监控只在真正取得新数据后恢复正常。
-        error.value = ''
+        error.value = result.statusError ? monitorText('messages.servicesFailed') : ''
+        if (requestedService) applyTrend(result.trend, request)
       } catch (e) {
-        if (current !== sequence) return
-        error.value = e?.message || '获取监控状态失败'
+        if (pending !== request) return
+        error.value = e?.message || monitorText('messages.servicesFailed')
+        items.value = items.value.map(item => ({ ...item, instances: item.instances.map(instance => ({ ...instance, status: 'unknown' })) }))
+        if (requestedService) {
+          trendError.value = true
+          trend.value = snapshots.get(request.key) ?? null
+        }
       } finally {
-        if (current === sequence) loading.value = false
-        if (pending === request) pending = null
+        if (pending === request) {
+          pending = null
+          loading.value = false
+        }
       }
     })()
     return request.promise
@@ -51,14 +89,43 @@ export const useMonitorStore = defineStore('monitor', () => {
     return refreshed
   }
 
-  function stop() {
-    ++sequence
+  function cancelRead() {
+    pending?.controller.abort()
+    pending = null
     loading.value = false
+  }
+
+  function refreshSelection() {
+    cancelRead()
+    trend.value = null
+    trendError.value = false
+    return refresh()
+  }
+
+  function selectService(id) {
+    if (serviceId.value === id) return
+    serviceId.value = id
+    return refreshSelection()
+  }
+
+  function selectRange(id) {
+    if (rangeId.value === id || !Object.hasOwn(HOST_RESOURCE_RANGES, id)) return
+    rangeId.value = id
+    return refreshSelection()
+  }
+
+  function stop() {
+    cancelRead()
+    serviceId.value = null
+    rangeId.value = DEFAULT_HOST_RESOURCE_RANGE
+    trend.value = null
+    trendError.value = false
+    snapshots.clear()
     if (timer) {
       clearInterval(timer)
       timer = null
     }
   }
 
-  return { items, fetchedAt, loading, error, refresh, start, stop }
+  return { items, fetchedAt, loading, error, serviceId, rangeId, trend, trendError, refresh, selectService, selectRange, start, stop }
 })

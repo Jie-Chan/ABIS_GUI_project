@@ -13,7 +13,7 @@
     "test:ux": "node review-ux-20261116.mjs",
     "test:visual": "node review-visual-20261116.mjs",
     "test:sort": "node review-time-sorts.mjs",
-    "test:monitor-live": "node review-monitor-live.mjs",
+    "test:monitor-live": "node review-beszel-services.mjs && node review-monitor-live.mjs",
     "test:host-resources": "node review-host-resources.mjs && node review-host-ranges.mjs",
     "test:quality": "node review-quality-display.mjs",
     "test:timing": "node review-timing-20261117.mjs",

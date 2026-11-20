@@ -3,6 +3,7 @@ defineProps({ name: { type: String, default: 'monitor' }, size: { type: [Number,
 
 const paths = {
   monitor: ['M4 4h16v12H4z', 'M8 20h8M12 16v4'],
+  pulse: ['M3 12h4l3-7 4 14 3-7h4'],
   threshold: ['M3 6h5m4 0h9M3 12h11m4 0h3M3 18h2m4 0h12', 'M8 3v6m6 0v6M5 15v6'],
   logout: ['M9 4H4v16h5', 'M9 12h12m-4-4 4 4-4 4'],
   accounts: ['M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z', 'M4 21v-2a8 8 0 0 1 16 0v2Z'],

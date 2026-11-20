@@ -1,8 +1,17 @@
-export const MONITOR_STATUS = { NORMAL: 'normal', ABNORMAL: 'abnormal', UNKNOWN: 'unknown' }
+import { monitorText } from '../locales/monitor.js'
+
 export const MONITOR_STATUS_META = {
-  normal: { label: '正常', tagType: 'success' },
-  abnormal: { label: '异常', tagType: 'danger' },
-  unknown: { label: '未知', tagType: 'info' },
+  normal: { label: monitorText('status.normal'), tagType: 'success' },
+  running: { label: monitorText('status.running'), tagType: 'primary' },
+  abnormal: { label: monitorText('status.abnormal'), tagType: 'danger' },
+  unknown: { label: monitorText('status.unknown'), tagType: 'info' },
 }
-export function monitorState(status) { return status === 'normal' || status === 'abnormal' ? status : 'unknown' }
 export const MONITOR_REFRESH_INTERVAL_MS = 60 * 1000
+export const MONITOR_HEALTH_PATH = '/abis-admin/monitor/health'
+
+export const MONITOR_SERVICE_GROUPS = [
+  { id: 'application', serviceIds: ['abis-system', 'gateway'] },
+  { id: 'algorithm', serviceIds: ['face', 'fingerprint'] },
+  { id: 'storage', serviceIds: ['postgresql', 'minio'] },
+]
+export const MONITOR_SERVICE_IDS = new Set(MONITOR_SERVICE_GROUPS.flatMap(group => group.serviceIds))
