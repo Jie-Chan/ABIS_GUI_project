@@ -1,9 +1,11 @@
-import common from './zh-CN/common.json'
-import applicants from './zh-CN/applicants.json'
+import common from './zh-CN/common.json' with { type: 'json' }
+import applicants from './zh-CN/applicants.json' with { type: 'json' }
+import monitor from './zh-CN/monitor.json' with { type: 'json' }
 
-const messages = { common, applicants }
+const messages = { common, applicants, monitor }
 
-export function t(key) {
-  const message = key.split('.').reduce((group, part) => group?.[part], messages)
-  return typeof message === 'string' ? message : key
+export function t(key, variables = {}, fallback = key) {
+  const template = key.split('.').reduce((group, part) => group?.[part], messages)
+  if (typeof template !== 'string') return fallback
+  return template.replace(/\{(\w+)\}/g, (placeholder, name) => String(variables[name] ?? placeholder))
 }

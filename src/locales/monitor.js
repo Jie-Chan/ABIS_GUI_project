@@ -1,10 +1,8 @@
-import messages from './zh-CN/monitor.json' with { type: 'json' }
+import { t } from './index.js'
 import { formatDateTime } from '../utils/datetime.js'
 
-export function monitorText(key, variables = {}) {
-  const template = key.split('.').reduce((value, part) => value?.[part], messages)
-  if (typeof template !== 'string') return key
-  return template.replace(/\{(\w+)\}/g, (placeholder, name) => String(variables[name] ?? placeholder))
+export function monitorText(key, variables) {
+  return t(`monitor.${key}`, variables, key)
 }
 
 export function monitorLocale() {
