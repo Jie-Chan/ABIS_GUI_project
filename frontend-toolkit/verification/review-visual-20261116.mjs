@@ -77,13 +77,19 @@ try {
   await log.getByRole('button',{name:'查看事件',exact:true}).click(); await page.waitForFunction(()=>{const n=document.querySelector('.focused-event'),p=n?.closest('.el-tabs__content');if(!n||!p)return false;const a=n.getBoundingClientRect(),b=p.getBoundingClientRect();return a.top>=b.top&&a.bottom<=b.bottom}); assert.match(await log.locator('.focused-event').innerText(),/ABIS_TIMEOUT/); await shot('request-priority-summary-1280'); await close(log)
   pass('five log state classes and hovered/detail states meet 4.5 contrast; request ID/state/summary lead and timeout event remains focusable')
 
-  for(const [id, text] of [['REQ-00000014','指纹'],['REQ-00000015','人脸']]) { const api=await cell(id,'接口类型'); assert.match(await api.innerText(),new RegExp(text)); measurements.push({kind:'single-line API',id,...await singleLine(api,'common API')}) }
+  for (const [id, text] of [['REQ-00000014', '指纹'], ['REQ-00000015', '人脸']]) {
+    const modality = await cell(id, '模态')
+    const api = await cell(id, '接口类型')
+    assert.equal(await modality.innerText(), text)
+    assert.equal(await api.innerText(), '1:N查重')
+    measurements.push({ kind: 'single-line API', id, ...await singleLine(api, 'common API') })
+  }
   for(const id of ['REQ-00000015','REQ-00000014','REQ-00000013']) { const ip=await cell(id,'请求来源 IP'); measurements.push({kind:'single-line IPv4',id,...await singleLine(ip,'IPv4')}); const target=ip.locator('[tabindex="0"]'); await target.focus(); await page.getByRole('tooltip').filter({hasText:new RegExp(`^${(await target.innerText()).replaceAll('.','\\.')}$`)}).waitFor() }
-  const stateCells=await Promise.all(['接收时间','执行状态','响应发布状态'].map(label=>cell('REQ-00000015',label))); const action=await row('REQ-00000015').getByRole('button',{name:'查看详情',exact:true}).boundingBox()
+  const stateCells=await Promise.all(['接收时间','执行状态','发布状态'].map(label=>cell('REQ-00000015',label))); const action=await row('REQ-00000015').getByRole('button',{name:'查看详情',exact:true}).boundingBox()
   for(const c of stateCells) {const b=await visible(c);assert.ok(b.x+b.width<=action.x+1)}
-  await body().evaluate(n=>n.scrollTop=0); await shot('logs-readable-1280'); pass('1280 common face/finger API names and source IPv4 stay on one line; receipt/statuses/details remain readable and IP focus exposes full value')
+  await body().evaluate(n=>n.scrollTop=0); await shot('logs-readable-1280'); pass('1280 modality and API appear in separate columns; API/source IPv4 stay on one line and key fields remain readable')
 
-  await page.setViewportSize({width:1024,height:768}); await settle(); const header=await labels(); assert.deepEqual(header.slice(0,4),['请求 ID','接收时间','执行状态','响应发布状态'])
+  await page.setViewportSize({width:1024,height:768}); await settle(); const header=await labels(); assert.deepEqual(header.slice(0,4),['请求 ID','接收时间','执行状态','发布状态'])
   const bar=table().locator('.el-scrollbar__bar.is-horizontal'); await bar.waitFor({state:'visible'}); const barBox=await visible(bar); assert.ok(barBox.height>=6)
   const sourceIndex=header.indexOf('请求来源 IP'); await body().evaluate((n,index)=>{const c=n.querySelector(`tr td:nth-child(${index+1})`);n.scrollLeft=Math.min(c.offsetLeft-20,n.scrollWidth-n.clientWidth)},sourceIndex); await paint()
   const ip=await cell('REQ-00000015','请求来源 IP'), ipBox=await ip.boundingBox(), ipHead=await table().locator('th').nth(sourceIndex).locator('.cell').boundingBox(), op=await row('REQ-00000015').getByRole('button',{name:'查看详情',exact:true}).boundingBox(), tableBox=await table().boundingBox()
@@ -92,7 +98,7 @@ try {
   measurements.push({kind:'1024 horizontal scroll',bar:barBox,ip:ipBox,header:ipHead}); await shot('logs-scrollbar-1024'); pass('1024 keeps key columns, an always-visible horizontal bar, synchronized headers and readable source IP with fixed detail/filters/footer')
 
   await page.setViewportSize({width:624,height:850}); await settle(); const nav=page.locator('.primary-navigation'); assert.ok(await nav.evaluate(n=>n.scrollWidth<=n.clientWidth+1)); assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-  await body().evaluate(n=>{n.scrollLeft=0;n.scrollTop=0}); await paint(); assert.deepEqual((await labels()).slice(0,3),['请求 ID','执行状态','响应发布状态'])
+  await body().evaluate(n=>{n.scrollLeft=0;n.scrollTop=0}); await paint(); assert.deepEqual((await labels()).slice(0,3),['请求 ID','执行状态','发布状态'])
   const detailsButton = row('REQ-00000015').getByRole('button', { name: '查看详情', exact: true })
   const mobileAction = await detailsButton.boundingBox()
   const actionEdges = await detailsButton.evaluate(button => {
@@ -101,7 +107,7 @@ try {
     return { left: Math.max(cell.left, table.left), right: Math.min(cell.right, table.right) }
   })
   assert.ok(mobileAction.x > actionEdges.left && mobileAction.x + mobileAction.width < actionEdges.right)
-  for(const label of ['请求 ID','执行状态','响应发布状态']) {const c=await cell('REQ-00000015',label),b=await c.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=mobileAction.x+1)}
+  for(const label of ['请求 ID','执行状态','发布状态']) {const c=await cell('REQ-00000015',label),b=await c.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=mobileAction.x+1)}
   await nav.getByRole('button',{name:'更多',exact:true}).click(); await page.getByRole('menuitem',{name:'匹配阈值配置',exact:true}).click(); await page.waitForURL('**/threshold'); await settle(); assert.equal(await nav.locator('.settings-trigger.is-active').count(),1)
   await nav.getByRole('button',{name:/^更多/}).click(); await page.getByRole('menuitem',{name:'账户管理',exact:true}).click(); await page.waitForURL('**/accounts'); await settle(); assert.equal(await nav.locator('.settings-trigger.is-active').count(),1); await go('/logs'); await body().evaluate(n=>{n.scrollLeft=0;n.scrollTop=0}); await paint(); await shot('logs-priority-and-navigation-624')
   const oldestRequestId = await page.evaluate(async () => {

@@ -2,12 +2,22 @@
 import { computed, ref, watch } from 'vue'
 import UiIcon from '@/components/UiIcon.vue'
 import { STAGE_LABEL, STAGE_STATUS_LABEL, STAGE_STATUS_TYPE, EVENT_STATUS_LABEL } from '@/constants/log'
-import { durationMs, formatDuration, formatLogTime, formatEventTime, formatStageTimeRange, handlingSpan, processingSpans, sortEvents, stageTimeline } from '@/utils/log'
+import { durationMs, formatDuration, formatLogTime, formatEventTime, formatStageTimeRange, handlingSpan, isRequestComplete, processingSpans, requestDuration, sortEvents, stageTimeline } from '@/utils/log'
 
 const props = defineProps({ stage: { type: Object, required: true }, requestId: { type: String, required: true }, compact: Boolean, defaultExpanded: Boolean, expandFailure: Boolean, locked: Boolean, caller: {type:String,default:''}, focusedEvent: { type: Object, default: null }, requestSummary: { type: Object, default: null } })
 const expanded = ref(props.defaultExpanded)
 const isHandling = computed(() => props.stage.key === 'ABIS_HANDLING')
-const span = computed(() => isHandling.value ? handlingSpan(props.stage) : props.stage)
+const span = computed(() => {
+  if (!isHandling.value) return props.stage
+  const handling = handlingSpan(props.stage)
+  return {
+    startedAt: handling.startedAt ?? props.requestSummary?.receivedAt,
+    endedAt: handling.endedAt ?? props.requestSummary?.responseSentAt,
+  }
+})
+const duration = computed(() => isHandling.value && props.requestSummary && isRequestComplete(props.requestSummary)
+  ? requestDuration(props.requestSummary).text
+  : formatDuration(durationMs(span.value.startedAt, span.value.endedAt)))
 const events = computed(() => sortEvents(props.stage.events))
 const received = computed(() => events.value.filter(event => event.kind === 'RECEIVED'))
 const responded = computed(() => events.value.filter(event => event.kind === 'RESPONDED'))
@@ -32,7 +42,7 @@ function eventDescription(event) {
       <span class="stage-heading">
         <span class="stage-name">{{ STAGE_LABEL[stage.key] }}</span>
         <el-tag class="stage-state" :type="stage.applicable === false ? 'info' : stage.retryPending ? 'warning' : STAGE_STATUS_TYPE[stage.status] || 'warning'">{{ statusLabel }}</el-tag>
-        <span class="stage-duration">{{ formatDuration(durationMs(span.startedAt, span.endedAt)) }}</span><UiIcon class="stage-chevron" :class="{ expanded }" name="arrow" :size="16" />
+        <span class="stage-duration">{{ duration }}</span><UiIcon class="stage-chevron" :class="{ expanded }" name="arrow" :size="16" />
       </span>
     </component>
     <div v-if="expanded" :id="panelId" class="stage-events">
@@ -52,7 +62,7 @@ function eventDescription(event) {
               <p v-if="!received.length && !receivedAt">暂无接收请求记录。</p>
             </div>
           </li>
-          <li class="event-entry" data-handling-item="processing">
+          <li v-if="processing.length" class="event-entry" data-handling-item="processing">
             <time class="event-time" :datetime="processing[0]?.start?.at" :title="formatLogTime(processing[0]?.start?.at)">{{ formatEventTime(processing[0]?.start?.at) }}</time>
             <span class="event-node" aria-hidden="true" />
             <div class="event-content"><h4>业务处理</h4>
@@ -61,7 +71,7 @@ function eventDescription(event) {
                 <p>开始 {{ formatLogTime(execution.start?.at) }}</p><p>结束 {{ formatLogTime(execution.end?.at) }}</p>
                 <p v-if="execution.end?.errorCode || execution.start?.errorCode">错误码：<code>{{ execution.end?.errorCode || execution.start?.errorCode }}</code></p>
                 <p v-if="eventDescription(execution.end) || eventDescription(execution.start)">{{ eventDescription(execution.end) || eventDescription(execution.start) }}</p>
-              </div><p v-if="!processing.length">暂无业务处理事件记录。</p>
+              </div>
             </div>
           </li>
           <li class="event-entry" data-handling-item="responded">

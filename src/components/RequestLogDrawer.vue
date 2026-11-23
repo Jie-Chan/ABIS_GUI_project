@@ -3,10 +3,11 @@ import { computed, ref, watch, nextTick } from 'vue'
 import RequestLogMessages from '@/components/RequestLogMessages.vue'
 import RequestLogProcess from '@/components/RequestLogProcess.vue'
 import RequestImageComparison from '@/components/RequestImageComparison.vue'
+import { useMock } from '@/api/config'
 import { LOG_RESULT_LABEL, LOG_RESULT_TAG_TYPE, PUBLICATION_LABEL, PUBLICATION_TYPE } from '@/constants/log'
 import { ElMessage } from 'element-plus'
 import { copyText } from '@/utils/clipboard'
-import { durationMs, formatDuration, requestDuration, formatLogTime, handlingStages, handlingSpan, projectRequest, responseForEvent, requestForAttempt, sortEvents } from '@/utils/log'
+import { durationMs, formatDuration, requestDuration, formatLogTime, handlingStages, handlingSpan, identificationCandidateCount, projectRequest, responseForEvent, requestForAttempt, sortEvents } from '@/utils/log'
 
 const visible = defineModel({ type: Boolean, default: false })
 const props = defineProps({ record: { type: Object, default: null }, now: { type: Number, required: true }, loading: Boolean, error: String })
@@ -42,7 +43,8 @@ const businessSummary = computed(() => {
     if (record.value.publication === 'published' && attempts.value.length > 1) return `${action}成功 · 重试后完成`
     const latest = responses.value.at(-1)
     const body = latest ? responseForEvent(record.value, latest) : responseBody.value
-    const candidates = record.value.api === 'identification' && Array.isArray(body?.candidates) ? ` · 候选 ${body.candidates.length} 条` : ''
+    const count = record.value.api === 'identification' ? identificationCandidateCount(body) : null
+    const candidates = count === null ? '' : ` · 候选 ${count} 条`
     return `${action}成功${candidates}`
   }
   if (record.value.result === 'failure') return `${action}失败${record.value.publication === 'published' ? ' · 失败响应已发布' : record.value.publication === 'pending' ? ' · 失败响应待发布' : ''}`
@@ -76,7 +78,7 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
 </script>
 
 <template>
-  <el-drawer v-model="visible" title="请求详情" size="min(920px, 100vw)" class="request-log-drawer detail-drawer" :class="{ 'is-sync-request': record?.mode === 'sync' }" @opened="resetScroll">
+  <el-drawer v-model="visible" title="请求详情" size="min(920px, 100%)" class="request-log-drawer detail-drawer" :class="{ 'is-sync-request': record?.mode === 'sync' }" @opened="resetScroll">
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon>
       <el-button link type="primary" @click="emit('retry')">重试</el-button>
     </el-alert>
@@ -107,8 +109,8 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
         <el-tab-pane label="接口报文" name="messages" lazy>
           <RequestLogMessages v-if="visible" :key="record.requestId" :record="record" :visible="visible" :request-body="requestBody" :response-body="responseBody" :selected-response="selectedResponse" :response-count="responses.length" />
         </el-tab-pane>
-        <el-tab-pane v-if="record.api === 'identification'" label="图像比对" name="images" lazy>
-          <RequestImageComparison v-if="visible" :key="record.requestId" :record="record" :response-body="responseBody" />
+        <el-tab-pane v-if="record.api === 'identification'" label="图像比对" name="images" :disabled="!useMock" lazy>
+          <RequestImageComparison v-if="useMock && visible" :key="record.requestId" :record="record" :response-body="responseBody" />
         </el-tab-pane>
       </el-tabs>
 

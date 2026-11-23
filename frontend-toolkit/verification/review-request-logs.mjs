@@ -25,13 +25,12 @@ const duration=async()=>`请求${await drawer.getByTestId('request-duration').ev
 const response=()=>drawer.getByLabel('ABIS 响应 JSON')
 const showResponse=async()=>{await drawer.getByRole('tab',{name:'接口报文',exact:true}).click();const header=drawer.getByRole('button',{name:'响应结果',exact:true});if(await header.getAttribute('aria-expanded')==='false')await header.click();await drawer.locator('.request-response').scrollIntoViewIfNeeded()}
 try{
- await page.goto(`${base}/login`);await page.locator('.login-content input').nth(0).fill('admin');await page.locator('.login-content input').nth(1).fill('admin123')
- await button('登录').click();await page.waitForURL('**/monitor');await loaded()
- await page.getByRole('menuitem',{name:'日志查询',exact:true}).click();await page.waitForURL('**/logs');await loaded()
+ await page.goto(`${base}/login?redirect=%2Flogs`);await page.locator('.login-content input').nth(0).fill('admin');await page.locator('.login-content input').nth(1).fill('admin123')
+ await button('登录').click();await page.waitForURL('**/logs');await loaded()
  const records=await page.evaluate(async()=>{const api=(await import('/src/api/index.js')).default;window.originalRequestLogs=api.listLogs;return(await api.listLogs({pageSize:100,sortOrder:'ascending'})).items})
  const sampleIds = new Set(Array.from({ length: 15 }, (_, index) => `REQ-${String(index + 1).padStart(8, '0')}`))
  const all = records.filter(row => sampleIds.has(row.requestId))
- assert.deepEqual((await page.locator('.request-table th').allTextContents()).map(t=>t.replace(/正序|倒序/g,'').trim()),['请求 ID','申请人 ID','接口类型','接收时间','请求来源 IP','执行状态','响应发布状态','请求耗时','操作'])
+ assert.deepEqual((await page.locator('.request-table th').allTextContents()).map(t=>t.replace(/正序|倒序/g,'').trim()),['请求 ID','申请人 ID','模态','接口类型','接收时间','请求来源 IP','执行状态','发布状态','请求耗时','操作'])
  assert.equal(records.length,45);assert.equal(new Set(records.map(r=>r.requestId)).size,45)
  assert.equal(all.length,15)
  assert.deepEqual(all.map(r=>[r.userId,r.api]),[['U001','enrollment'],['U001','enrollment'],['U001','identification'],['U001','identification'],['U002','enrollment'],['U002','identification'],['U002','delete'],['U003','enrollment'],['U004','identification'],['U005','identification'],['U006','identification'],['U007','identification'],['U008','delete'],['U009','identification'],['U010','identification']])
@@ -146,6 +145,18 @@ try{
  pass('out-of-order collected events and late observedAt retain actual-time ordering for inline ABIS handling')
  assert.equal(utility.userId,'U002');assert.equal(utility.api,'identification');assert.equal(utility.candidate,'U001');assert.equal(utility.omitted,null);assert.equal(utility.foreign,null);assert.equal(utility.wrongAttempt,null);assert.deepEqual(utility.invalid,[null,null]);assert.equal(utility.confirmedCost,250);assert.equal(utility.delayedCost,null)
  pass('shared entry rules ignore cached/late ABIS fields, never backfill candidate IDs, reject foreign response selections and preserve missing-duration rules')
+ const candidateCounts = await page.evaluate(async () => {
+   const { identificationCandidateCount } = await import('/src/utils/log.js')
+   return [
+     { code: 200, results: [{ target: [{}, {}] }, { target: [{}] }] },
+     { code: 200, results: [] },
+     { code: 200, results: [{}] },
+     { code: 500, results: [] },
+     { code: 'SUCCESS', candidates: [{}] },
+   ].map(identificationCandidateCount)
+ })
+ assert.deepEqual(candidateCounts, [3, 0, null, null, 1])
+ pass('identification summary counts recorded targets across groups and distinguishes empty results from absent evidence')
  await page.evaluate(async()=>{const api=(await import('/src/api/index.js')).default;const r=structuredClone((await window.originalRequestLogs({requestId:'REQ-00000006'})).items[0]);const sent=r.stages[1].children[0].events.find(e=>e.kind==='RESPONDED');delete sent.responseBody;sent.at=null;api.listLogs=async()=>({total:1,items:[r],serverTime:'2026-11-17T04:00:00.000Z'})})
  await button('查询').click();await loaded();await open(6);await showResponse();await drawer.getByText('暂无响应正文记录',{exact:true}).waitFor();assert.equal(await response().count(),0);assert.equal(await drawer.getByTestId('business-summary').innerText(),'查重成功');assert.equal(await drawer.locator('[data-testid="processing-duration"]').innerText(),'—');await close()
  await page.evaluate(async()=>{(await import('/src/api/index.js')).default.listLogs=window.originalRequestLogs});await button('重置').click();await loaded()
@@ -184,7 +195,7 @@ try{
  await page.evaluate(async()=>{(await import('/src/api/index.js')).default.listLogs=window.originalRequestLogs});await button('重置').click();await loaded()
  pass('cross-midnight stage metadata retains both full dates and milliseconds')
  const user=page.getByPlaceholder('输入完整申请人 ID',{exact:true}),request=page.getByPlaceholder('输入完整业务请求 ID',{exact:true})
- await user.fill('U002');await request.fill('REQ-00000006');await page.locator('.log-api-filter .el-select').click();await page.getByRole('option',{name:'1：N查重',exact:true}).click();await button('查询').click();await loaded()
+ await user.fill('U002');await request.fill('REQ-00000006');await page.locator('.log-api-filter .el-select').click();await page.getByRole('option',{name:'1:N查重',exact:true}).click();await button('查询').click();await loaded()
  assert.equal(await page.locator('.request-table .el-table__row').count(),1);await open(6);await close();assert.equal(await user.inputValue(),'U002');assert.equal(await request.inputValue(),'REQ-00000006')
  await request.fill('REQ-00000007');await button('查询').click();await loaded();await page.getByText('暂无匹配记录',{exact:true}).waitFor();await button('重置').click();await loaded()
  pass('user/request/interface queries intersect and closing detail preserves selected query context')
@@ -210,7 +221,12 @@ try{
   await page.setViewportSize({width,height:width<768?844:1000});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`list overflow ${width}`)
   if([1366,390].includes(width))await page.screenshot({animations:'disabled',path:`${out}/list-${width}.png`,fullPage:true})
-  await page.locator('.request-table .el-table__row').filter({ hasText: 'REQ-00000015' }).getByRole('button', { name: '查看详情', exact: true }).click();await drawer.waitFor();await page.waitForFunction(()=>{const d=document.querySelector('.request-log-drawer');return d&&Math.abs(d.getBoundingClientRect().right-innerWidth)<2})
+  await page.locator('.request-table .el-table__row').filter({ hasText: 'REQ-00000015' }).getByRole('button', { name: '查看详情', exact: true }).click();await drawer.waitFor()
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('.request-log-drawer')
+    const overlay = panel?.closest('.el-overlay')
+    return overlay && Math.abs(panel.getBoundingClientRect().right - overlay.getBoundingClientRect().right) < 2
+  })
   const metricPositions=await drawer.locator('[data-testid="request-duration"],[data-testid="processing-duration"]').evaluateAll(ns=>ns.map(n=>n.closest('tr').getBoundingClientRect().top));assert.equal(metricPositions[0],metricPositions[1])
   if([1366,390,320].includes(width))await page.screenshot({animations:'disabled',path:`${out}/default-${width}.png`})
   await expand('ADAPTER_CALLING');await expand('ABIS_HANDLING');await showResponse();const b=await drawer.boundingBox();assert.ok(b.x>=-1&&b.x+b.width<=width+1)

@@ -139,13 +139,13 @@ onBeforeUnmount(() => { ++listSequence; ++detailSequence })
         </el-form-item>
       </el-form>
       </QueryPanel>
-      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="userId" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配的申请人'" :default-sort="{ prop: appliedQuery?.sortBy || query.sortBy, order: appliedQuery?.sortOrder || query.sortOrder }" border @sort-change="changeSort">
-        <el-table-column prop="userId" label="申请人 ID" min-width="105"><template #default="{ row }"><span class="applicant-id">{{ row.userId }}</span></template></el-table-column>
+      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="userId" class="records-table applicant-table" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配的申请人'" :default-sort="{ prop: appliedQuery?.sortBy || query.sortBy, order: appliedQuery?.sortOrder || query.sortOrder }" border scrollbar-always-on :scrollbar-tabindex="0" @sort-change="changeSort">
+        <el-table-column prop="userId" label="申请人 ID" min-width="146" show-overflow-tooltip><template #default="{ row }"><span class="applicant-id">{{ row.userId }}</span></template></el-table-column>
         <el-table-column label="人脸" width="80"><template #default="{ row }"><ApplicantListImages :records="row.records" feature="face" /></template></el-table-column>
         <el-table-column label="指纹" min-width="360"><template #default="{ row }"><ApplicantListImages :records="row.records" feature="finger" /></template></el-table-column>
-        <el-table-column prop="enrolledAt" label="首次注册" min-width="190" sortable="custom"><template #default="{ row }">{{ displayTime(row.enrolledAt) }}</template></el-table-column>
-        <el-table-column prop="updatedAt" label="更新时间" min-width="190" sortable="custom"><template #default="{ row }">{{ displayTime(row.updatedAt) }}</template></el-table-column>
-        <el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openDetail(row.userId)">{{ t('common.detail') }}</el-button></template></el-table-column>
+        <el-table-column prop="enrolledAt" label="首次注册" width="168" sortable="custom" show-overflow-tooltip><template #default="{ row }">{{ displayTime(row.enrolledAt) }}</template></el-table-column>
+        <el-table-column prop="updatedAt" label="更新时间" width="168" sortable="custom" show-overflow-tooltip><template #default="{ row }">{{ displayTime(row.updatedAt) }}</template></el-table-column>
+        <el-table-column label="操作" width="88" fixed="right" align="center"><template #default="{ row }"><el-button link type="primary" @click="openDetail(row.userId)">{{ t('common.detail') }}</el-button></template></el-table-column>
       </el-table>
       <RecordsFooter :current-page="appliedQuery?.page || 1" :page-size="appliedQuery?.pageSize || initialPageSize" :total="total" @update:current-page="changePage" @update:page-size="changePageSize" />
     </el-card>
@@ -157,7 +157,6 @@ onBeforeUnmount(() => { ++listSequence; ++detailSequence })
 .applicant-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 0; }.applicant-filters > .el-form-item { width: 220px; margin: 0; }.applicant-filters > .enrollment-range { width: 410px; }.applicant-filters > .query-actions { width: auto; }.applicant-filters :deep(.el-form-item__label) { white-space: nowrap; }.applicant-filters :deep(.el-form-item__content) { min-width: 0; flex: 1; }
 .applicant-filters :deep(.el-select),.applicant-filters :deep(.el-date-editor) { width: 100%; }
 .applicant-filters > .applicant-id-filter { width: 260px; }
-.applicant-id { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; overflow-wrap: anywhere; font-weight: 600; }
-.applicants-page > .el-card :deep(.el-card__body > .el-table td.el-table__cell) { padding-block: 8px; }
-@media(max-width:767px){.applicant-filters > .applicant-id-filter,.applicant-filters > .enrollment-range { width: 100%; }.applicant-filters > .el-form-item { width: 100%; }.applicants-page :deep(.el-table-fixed-column--right) { position: static !important; }.applicants-page :deep(.el-table-fixed-column--right::before) { display: none; }}
+.applicant-id { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-weight: 600; }
+@media(max-width:767px){.applicant-filters > .applicant-id-filter,.applicant-filters > .enrollment-range { width: 100%; }.applicant-filters > .el-form-item { width: 100%; }.applicant-table :deep(.el-table-fixed-column--right) { position: static !important; }.applicant-table :deep(.el-table-fixed-column--right::before) { display: none; }}
 </style>

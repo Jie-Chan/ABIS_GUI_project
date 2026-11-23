@@ -92,13 +92,16 @@ try {
 
   await page.setViewportSize({ width: 1422, height: 804 }); await go('/logs')
   const headings = await table().locator('.el-table__header th').allTextContents()
+  const modalityColumn = headings.findIndex(text => text.trim() === '模态') + 1
   const operationColumn = headings.findIndex(text => text.trim() === '接口类型') + 1
-  assert.ok(operationColumn > 0)
-  for (const [id, operation, mode] of [['REQ-00000001', '人脸注册', '异步'], ['REQ-00000013', '人脸删除', '同步']]) {
-    const cell = table().locator('.el-table__row').filter({ hasText: id }).locator(`td:nth-child(${operationColumn})`)
+  assert.ok(modalityColumn > 0 && operationColumn === modalityColumn + 1)
+  for (const [id, operation, mode] of [['REQ-00000001', '注册', '异步'], ['REQ-00000013', '删除', '同步']]) {
+    const row = table().locator('.el-table__row').filter({ hasText: id })
+    assert.equal((await row.locator(`td:nth-child(${modalityColumn})`).innerText()).trim(), '人脸')
+    const cell = row.locator(`td:nth-child(${operationColumn})`)
     assert.equal((await cell.innerText()).trim(), operation); assert.equal(await cell.locator('small,.el-tag').count(), 0)
     await openLog(id)
-    assert.equal((await summaryValue('接口类型').innerText()).trim(), operation)
+    assert.equal((await summaryValue('接口类型').innerText()).trim(), `人脸${operation}`)
     const modeCell = summaryValue('调用方式')
     assert.equal((await modeCell.innerText()).trim(), mode); assert.equal(await modeCell.getAttribute('colspan'), '3')
     const rows = await log.locator('.request-summary tr').allTextContents()
@@ -111,7 +114,7 @@ try {
     }
     await closeDrawer(log)
   }
-  pass('list/detail interface types contain business names only; call mode follows receipt in a full-width row and known-sync event titles remain visible at 720px height')
+  pass('list separates modality and API; detail keeps the call mode after receipt and known-sync event titles visible at 720px height')
 
   // The supplemental historical record is reachable by its real request ID and
   // retains the original missing-user case alongside its unrecorded call mode.

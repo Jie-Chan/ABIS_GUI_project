@@ -95,7 +95,7 @@ try {
   assert.equal(await logTotal(), 13)
   assert.deepEqual(await logIds(), recaptured.map(row => row.requestId))
   await page.setViewportSize({ width: 1422, height: 804 })
-  await select('.log-api-filter .el-select', 'Biometric Delete（删除）')
+  await select('.log-api-filter .el-select', '删除')
   await select('.log-feature-filter .el-select', '指纹')
   await select('.log-result-filter .el-select', '成功')
   await button('查询').click(); await loaded()
@@ -103,7 +103,7 @@ try {
   assert.deepEqual(await logIds(), ['RECAP-U302-004', 'RECAP-U301-004'])
   pass('a date range without IDs finds both recapture histories and intersects with interface, modality and result filters')
 
-  for (const [label, count] of [['Biometric Enrollment（注册）', 27], ['1：N查重', 12], ['Biometric Delete（删除）', 6]]) {
+  for (const [label, count] of [['注册', 27], ['1:N查重', 12], ['删除', 6]]) {
     await button('重置').click(); await loaded()
     await select('.log-api-filter .el-select', label)
     await button('查询').click(); await loaded()
@@ -120,7 +120,7 @@ try {
   pass('interface totals are 27/12/6 and applicant IDs retrieve the original and historical requests together')
 
   await button('重置').click(); await loaded()
-  await select('.log-api-filter .el-select', '1：N查重'); await button('查询').click(); await loaded()
+  await select('.log-api-filter .el-select', '1:N查重'); await button('查询').click(); await loaded()
   assert.equal(await logTotal(), 12)
   await select('.logs-page .el-pagination .el-select', '10 条/页'); await loaded()
   await page.getByPlaceholder('输入完整申请人 ID').fill('U001')
@@ -150,7 +150,7 @@ try {
   assert.equal(await page.locator('.request-table .el-table__row td:first-child').innerText(), 'REQ-00000004')
   assert.ok(lines(await download())[1].includes('REQ-00000004'))
   await page.evaluate(async () => { (await import('/src/api/index.js')).default.listLogs = window.savedLogs })
-  await button('重置').click(); await loaded(); await select('.log-api-filter .el-select', '1：N查重'); await page.getByPlaceholder('输入完整申请人 ID').fill('U001'); await button('查询').click(); await loaded()
+  await button('重置').click(); await loaded(); await select('.log-api-filter .el-select', '1:N查重'); await page.getByPlaceholder('输入完整申请人 ID').fill('U001'); await button('查询').click(); await loaded()
   pass('query failures retain applied rows/export and out-of-order responses cannot replace the latest result')
 
   await select('.log-publication-filter .el-select', '待发布'); await button('查询').click(); await loaded(); assert.match(await page.locator('.el-pagination__total').innerText(), /0/)
@@ -216,7 +216,9 @@ try {
   assert.equal(await emptyApplicants.getByRole('button').count(), 0)
   await go('日志查询', 'logs')
   await page.getByPlaceholder('输入完整申请人 ID').fill('U002'); await button('查询').click(); await loaded()
-  assert.ok((await page.locator('.request-table').innerText()).includes('人脸删除'))
+  const deleted = page.locator('.request-table .el-table__row').filter({ hasText: 'REQ-00000007' })
+  assert.equal(await deleted.getByRole('cell', { name: '人脸', exact: true }).count(), 1)
+  assert.equal(await deleted.getByRole('cell', { name: '删除', exact: true }).count(), 1)
   await acceptance()
   assert.equal(await page.locator('.legacy-samples').getAttribute('open'), null)
   for (const [label, phase] of [['三人旧数据有效','旧数据有效'],['三人双模态删除','双模态删除'],['三人新人脸入库','新人脸入库'],['三人重采结果','重采结果']]) {

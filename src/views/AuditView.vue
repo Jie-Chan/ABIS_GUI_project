@@ -126,21 +126,21 @@ onMounted(load)
       </el-form>
       </QueryPanel>
 
-      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配记录'" border style="width: 100%" :default-sort="{ prop: 'operatedAt', order: initialQuery.sortOrder }" @sort-change="changeSort">
-        <el-table-column prop="operatedAt" label="时间" min-width="180" sortable="custom" :sort-orders="['descending', 'ascending']">
+      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" class="records-table" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配记录'" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'operatedAt', order: initialQuery.sortOrder }" @sort-change="changeSort">
+        <el-table-column prop="operatedAt" label="时间" width="152" sortable="custom" :sort-orders="['descending', 'ascending']" show-overflow-tooltip>
           <template #default="{ row }">{{ displayTime(row.operatedAt) }}</template>
         </el-table-column>
-        <el-table-column prop="operator" label="操作人" min-width="130" />
-        <el-table-column prop="roleLabel" label="角色" width="100" />
-        <el-table-column prop="action" label="操作类型" min-width="130" />
+        <el-table-column prop="operator" label="操作人" min-width="100" show-overflow-tooltip />
+        <el-table-column prop="roleLabel" label="角色" width="76" show-overflow-tooltip />
+        <el-table-column prop="action" label="操作类型" min-width="104" show-overflow-tooltip />
         <el-table-column prop="target" label="操作对象" width="180" show-overflow-tooltip />
-        <el-table-column label="结果" width="90">
+        <el-table-column label="结果" width="72">
           <template #default="{ row }">
             <el-tag :type="resultTagType[row.result]">{{ row.result }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="sourceIp" label="来源 IP" min-width="130" />
-        <el-table-column label="操作" width="90" fixed="right">
+        <el-table-column prop="sourceIp" label="来源 IP" min-width="136" show-overflow-tooltip />
+        <el-table-column label="操作" width="88" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">{{ t('common.detail') }}</el-button>
           </template>

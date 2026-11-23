@@ -1,0 +1,17 @@
+{
+  "columns": {
+    "modality": "模态",
+    "apiType": "接口类型"
+  },
+  "modalities": {
+    "face": "人脸",
+    "finger": "指纹"
+  },
+  "apiTypes": {
+    "comparison": "1:1比对",
+    "verification": "1:1核验",
+    "identification": "1:N查重",
+    "enrollment": "注册",
+    "delete": "删除"
+  }
+}

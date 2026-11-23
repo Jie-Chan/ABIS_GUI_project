@@ -2,21 +2,23 @@
  * 调用日志的枚举定义
  * 来源：《ABIS-GUI管理平台需求分析》1.4 日志与审计查询
  */
+import { t } from '../locales/index.js'
 
 /** 五个业务接口 —— 需求 1.4 表格。健康检查不纳入调用日志。 */
 export const LOG_APIS = [
-  { key: 'comparison',     label: 'Biometric Comparison（比对）',        method: 'POST',   path: '/abis/{feature}/comparison' },
-  { key: 'verification',   label: 'Biometric Verification（核验）',      method: 'POST',   path: '/abis/{feature}/verification' },
-  { key: 'identification', label: '1：N查重', method: 'POST',   path: '/abis/{feature}/identification' },
-  { key: 'enrollment',     label: 'Biometric Enrollment（注册）',        method: 'PUT',    path: '/abis/{feature}' },
-  { key: 'delete',         label: 'Biometric Delete（删除）',            method: 'DELETE', path: '/abis/{feature}/{userId}/{delType}/{uuid}' },
-]
+  { key: 'comparison', method: 'POST', path: '/abis/{feature}/comparison' },
+  { key: 'verification', method: 'POST', path: '/abis/{feature}/verification' },
+  { key: 'identification', method: 'POST', path: '/abis/{feature}/identification' },
+  { key: 'enrollment', method: 'PUT', path: '/abis/{feature}' },
+  { key: 'delete', method: 'DELETE', path: '/abis/{feature}/{userId}/{delType}/{uuid}' },
+].map(api => ({ ...api, label: t(`logs.apiTypes.${api.key}`, {}, api.key) }))
 
 /** 生物模态 */
-export const LOG_FEATURES = [
-  { key: 'face',   label: '人脸' },
-  { key: 'finger', label: '指纹' },
-]
+export const LOG_FEATURES = ['face', 'finger'].map(key => ({ key, label: t(`logs.modalities.${key}`, {}, key) }))
+
+export function normalizeLogFeature(feature) {
+  return feature === 'fingerprint' ? 'finger' : feature
+}
 
 /** 结果状态 */
 export const LOG_RESULTS = [
@@ -28,6 +30,7 @@ export const LOG_RESULTS = [
 ]
 
 /** key → label 快查表，供表格渲染用 */
+export const LOG_API_LABEL = Object.fromEntries(LOG_APIS.map(({ key, label }) => [key, label]))
 export const LOG_FEATURE_LABEL = Object.fromEntries(LOG_FEATURES.map((f) => [f.key, f.label]))
 export const LOG_RESULT_LABEL = Object.fromEntries(LOG_RESULTS.map((r) => [r.key, r.label]))
 export const LOG_RESULT_TAG_TYPE = { success: 'success', failure: 'danger', running: 'primary', waiting: 'info', unknown: 'warning' }

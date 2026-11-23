@@ -2,6 +2,7 @@ import axios from 'axios'
 import { SESSION_EXPIRED_EVENT, TOKEN_KEY } from '../config'
 import { readHealth, readHostResources } from '../monitoring'
 import { applicantDetailRecord, applicantListRecord } from './applicantImages'
+import { normalizeLogFeature } from '@/constants/log'
 import { ROLE } from '@/constants/roles'
 import { OPTIONAL_ACCOUNT_FIELDS } from '@/utils/account'
 
@@ -125,7 +126,7 @@ function logRecord(record) {
     ...record,
     id: record.requestId,
     api: record.api === 'register' ? 'enrollment' : record.api,
-    feature: record.feature ?? record.modality,
+    feature: normalizeLogFeature(record.modality ?? record.feature),
     ...(!Object.hasOwn(record, 'responseSentAt') && Object.hasOwn(record, 'responsedAt')
       ? { responseSentAt: record.responsedAt } : {}),
     mode: 'sync',

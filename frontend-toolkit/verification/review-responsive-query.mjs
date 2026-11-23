@@ -69,7 +69,7 @@ try {
         await button('选择时间范围').click(); await page.screenshot({path:`${out}/${path}-single-month.png`}); await picker.getByRole('button',{name:'清空',exact:true}).click()
         if(path==='logs') {
           assert.equal(await page.locator('.log-api-filter').isVisible(),false)
-          await button('更多筛选').click(); await select('.log-api-filter .el-select','1：N查重'); await select('.log-publication-filter .el-select','待发布'); await button('查询').click(); await loaded(); await page.getByRole('button',{name:/^收起筛选/}).click()
+          await button('更多筛选').click(); await select('.log-api-filter .el-select','1:N查重'); await select('.log-publication-filter .el-select','待发布'); await button('查询').click(); await loaded(); await page.getByRole('button',{name:/^收起筛选/}).click()
           assert.match(await page.getByRole('button',{name:/^更多筛选/}).innerText(),/2/); assert.equal(await page.locator('.request-table .el-table__row').count(),1); assert.match(await page.locator('.request-table .el-table__row').innerText(),/REQ-00000012/)
           await button('查询').click(); await loaded(); assert.match(await page.locator('.record-count').innerText(),/1/); await button('重置').click(); await loaded(); assert.equal(await page.getByRole('button',{name:'更多筛选',exact:true}).count(),1)
         }

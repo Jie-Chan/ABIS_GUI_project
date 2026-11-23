@@ -1,4 +1,4 @@
-import { LOG_APIS, LOG_FEATURE_LABEL } from '@/constants/log'
+import { LOG_API_LABEL, LOG_FEATURE_LABEL, normalizeLogFeature } from '@/constants/log'
 
 /** 日志时间采用带时区的 ISO 时间；缺失、无效或倒序均不猜测耗时。 */
 export function durationMs(start, end) {
@@ -52,7 +52,7 @@ export function requestEntry(record) {
   return {
     userId: payload && Object.hasOwn(payload, 'userId') ? payload.userId ?? null : record.userId ?? null,
     api: payload?.api || record.api || '',
-    feature: payload?.feature || record.feature,
+    feature: normalizeLogFeature(payload?.feature || record.feature),
     fingerPosition: payload?.fingerPosition ?? record.fingerPosition ?? null,
     receivedAt: entry?.at || record.receivedAt || null,
   }
@@ -77,12 +77,21 @@ export function projectRequest(record) {
   const entry = requestEntry(record)
   const sent = handlingStages(record).flatMap(stage => stage.events || []).filter(event => event.kind === 'RESPONDED' && event.status === 'SUCCESS')
   const responseSentAt = Object.hasOwn(record, 'responseSentAt') ? record.responseSentAt : sortEvents(sent).at(-1)?.at || null
-  const result = { ...record, ...entry, responseSentAt, apiLabel: LOG_APIS.find(api => api.key === entry.api)?.label || entry.api || '—' }
-  result.operationLabel = `${LOG_FEATURE_LABEL[result.feature] || ''}${{ enrollment: '注册', identification: ' 1：N查重', delete: '删除', comparison: '比对', verification: '核验' }[result.api] || result.api}`
+  const operation = LOG_API_LABEL[entry.api] || entry.api
+  const result = { ...record, ...entry, responseSentAt, apiLabel: operation || '—' }
+  const separator = ['comparison', 'verification', 'identification'].includes(entry.api) ? ' ' : ''
+  result.operationLabel = `${LOG_FEATURE_LABEL[result.feature] || ''}${separator}${operation}`
   result.currentStage = currentRequestStage(result)
   result.calledAt = formatLogTime(entry.receivedAt).split('.')[0]
   result.costMs = isRequestComplete(result) ? requestDuration(result).value : null
   return result
+}
+
+export function identificationCandidateCount(response) {
+  if (Array.isArray(response?.candidates)) return response.candidates.length
+  if (response?.code !== 200 || !Array.isArray(response.results)
+    || !response.results.every(group => Array.isArray(group?.target))) return null
+  return response.results.reduce((count, group) => count + group.target.length, 0)
 }
 
 export function processingSpans(stage) {

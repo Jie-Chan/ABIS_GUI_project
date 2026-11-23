@@ -177,6 +177,12 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .abis-shell .records-page .el-card__body { padding: 20px 24px; }
 .abis-shell .records-page .filters { gap: 0 12px; margin-bottom: 12px; padding-bottom: 0; }
 .abis-shell .records-page .filters .el-form-item { margin-bottom: 12px; }
+.abis-shell .records-table { width: 100%; --abis-table-cell-padding: 8px; }
+.abis-shell .records-table th .cell { white-space: nowrap; }
+.abis-shell .records-table td.el-table__cell { height: 48px; padding-block: 8px; }
+.abis-shell .records-table .el-scrollbar__bar.is-horizontal { height: 10px; bottom: 0; background: #e7edf5; z-index: 4; }
+.abis-shell .records-table .el-scrollbar__bar.is-horizontal .el-scrollbar__thumb { background: #536784; opacity: .8; }
+.abis-shell .records-table:not(.el-table--scrollable-x) .el-scrollbar__bar.is-horizontal { display: none; }
 .results-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 
 @media (max-width: 767px) {

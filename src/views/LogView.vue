@@ -24,7 +24,10 @@ import {
 } from '@/utils/csv'
 import {
   LOG_APIS,
+  LOG_API_LABEL,
   LOG_FEATURES,
+  LOG_FEATURE_LABEL,
+  normalizeLogFeature,
   LOG_RESULTS,
   LOG_RESULT_LABEL,
   LOG_RESULT_TAG_TYPE,
@@ -149,6 +152,7 @@ watch([loading, refreshing], ([foreground, background]) => {
   if (!foreground && !background && calibrationPending) refreshLive(true)
 })
 const moreFilters = ref(false)
+const publicationStatusLabel = '发布状态'
 const compactMedia = window.matchMedia('(min-width:768px) and (max-width:1199px)')
 const narrowMedia = window.matchMedia('(max-width:767px)')
 const compactDesktop = ref(compactMedia.matches)
@@ -180,22 +184,28 @@ watch(appliedQuery, async snapshot => {
 })
 const columns = computed(() => {
   const all = {
-    requestId: { label: '请求 ID', minWidth: compactDesktop.value ? 160 : 144 }, userId: { label: '申请人 ID', minWidth: 88 },
-    api: { label: '接口类型', minWidth: 140 }, receivedAt: { label: '接收时间', minWidth: 180 },
-    sourceIp: { label: '请求来源 IP', minWidth: 140 },
-    result: { label: '执行状态', width: 106 }, publication: { label: '响应发布状态', width: 124 },
-    duration: { label: '请求耗时', width: 160 },
+    requestId: { label: '请求 ID', minWidth: 152 },
+    userId: { label: '申请人 ID', minWidth: 104 },
+    feature: { label: t('logs.columns.modality'), width: 80, overflowTooltip: true },
+    api: { label: t('logs.columns.apiType'), width: 96 },
+    receivedAt: { label: '接收时间', width: 176, overflowTooltip: true },
+    sourceIp: { label: '请求来源 IP', width: 144 },
+    result: { label: '执行状态', width: 96 },
+    publication: { label: publicationStatusLabel, width: 108 },
+    duration: { label: '请求耗时', width: 128, overflowTooltip: true },
   }
   const order = narrowTable.value
-    ? ['requestId', 'result', 'publication', 'receivedAt', 'userId', 'api', 'sourceIp', 'duration']
+    ? ['requestId', 'result', 'publication', 'receivedAt', 'userId', 'feature', 'api', 'sourceIp', 'duration']
     : compactDesktop.value
-    ? ['requestId', 'receivedAt', 'result', 'publication', 'userId', 'api', 'sourceIp', 'duration']
-    : ['requestId', 'userId', 'api', 'receivedAt', 'sourceIp', 'result', 'publication', 'duration']
-  return order.filter(key => useMock || key !== 'publication').map(key => ({ key, ...all[key] }))
+    ? ['requestId', 'receivedAt', 'result', 'publication', 'userId', 'feature', 'api', 'sourceIp', 'duration']
+    : ['requestId', 'userId', 'feature', 'api', 'receivedAt', 'sourceIp', 'result', 'publication', 'duration']
+  return order.map(key => ({ key, ...all[key] }))
 })
 
 const resultTagType = LOG_RESULT_TAG_TYPE
 const resultLabel = LOG_RESULT_LABEL
+const modalityLabel = modality => LOG_FEATURE_LABEL[normalizeLogFeature(modality)] || modality || '—'
+const apiTypeLabel = api => LOG_API_LABEL[api] || api || '—'
 
 async function loadDetail(background = false) {
   if (background && detailRequest) return
@@ -313,7 +323,7 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
         </div>
         <el-button class="more-filters" link type="primary" :aria-expanded="moreFilters" @click="moreFilters = !moreFilters">{{ moreFilters ? '收起筛选' : '更多筛选' }}{{ additionalCount ? `（${additionalCount}）` : '' }}</el-button>
         <div class="filter-row filter-row--secondary" :class="{ 'is-expanded': moreFilters }">
-        <el-form-item label="接口类型" class="log-api-filter">
+        <el-form-item :label="t('logs.columns.apiType')" class="log-api-filter">
           <el-select v-model="query.api" clearable placeholder="全部" style="width: 240px">
             <el-option v-for="a in LOG_APIS" :key="a.key" :label="a.label" :value="a.key" />
           </el-select>
@@ -328,8 +338,8 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
             <el-option v-for="r in LOG_RESULTS" :key="r.key" :label="r.label" :value="r.key" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="useMock" label="响应发布状态" class="log-publication-filter">
-          <el-select v-model="query.publication" clearable placeholder="全部">
+        <el-form-item :label="publicationStatusLabel" class="log-publication-filter">
+          <el-select v-model="query.publication" :aria-label="publicationStatusLabel" :disabled="!useMock" clearable :placeholder="useMock ? '全部' : '不可选'">
             <el-option v-for="key in ['published', 'pending', 'none']" :key="key" :value="key" :label="PUBLICATION_LABEL[key]" />
           </el-select>
         </el-form-item>
@@ -341,15 +351,17 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
       </el-form>
       </QueryPanel>
 
-      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="id" class="request-table" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配记录'" border scrollbar-always-on :scrollbar-tabindex="0" style="width: 100%" :default-sort="{ prop: 'receivedAt', order: initialQuery.sortOrder }" @sort-change="changeSort" @row-click="openDetail">
-        <el-table-column v-for="column in columns" :key="column.key" :prop="column.key" :label="column.label" :min-width="column.minWidth" :width="column.width" :sortable="column.key === 'receivedAt' ? 'custom' : false" :sort-orders="['descending', 'ascending']">
+      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="id" class="records-table request-table" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配记录'" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'receivedAt', order: initialQuery.sortOrder }" @sort-change="changeSort" @row-click="openDetail">
+        <el-table-column v-for="column in columns" :key="column.key" :prop="column.key" :label="column.label" :min-width="column.minWidth" :width="column.width" :show-overflow-tooltip="column.overflowTooltip" :sortable="column.key === 'receivedAt' ? 'custom' : false" :sort-orders="['descending', 'ascending']">
           <template #default="{ row }">
-            <span v-if="['requestId', 'userId'].includes(column.key)" class="log-id">{{ row[column.key] || '—' }}</span>
-            <el-tooltip v-else-if="column.key === 'sourceIp'" :content="row.sourceIp || '—'" :disabled="!row.sourceIp" :trigger="['hover', 'focus']"><span class="log-id log-source-ip" :tabindex="row.sourceIp ? 0 : undefined">{{ row.sourceIp || '—' }}</span></el-tooltip>
-            <el-tooltip v-else-if="column.key === 'api'" :content="row.operationLabel" :trigger="['hover', 'focus']"><span class="log-operation" tabindex="0">{{ row.operationLabel }}</span></el-tooltip>
+            <el-tooltip v-if="['requestId', 'userId', 'sourceIp'].includes(column.key)" :content="row[column.key] || '—'" :disabled="!row[column.key]" :trigger="['hover', 'focus']">
+              <span class="log-id" :tabindex="row[column.key] ? 0 : undefined">{{ row[column.key] || '—' }}</span>
+            </el-tooltip>
+            <template v-else-if="column.key === 'feature'">{{ modalityLabel(row.modality ?? row.feature) }}</template>
+            <el-tooltip v-else-if="column.key === 'api'" :content="apiTypeLabel(row.api)" :trigger="['hover', 'focus']"><span class="log-operation" tabindex="0">{{ apiTypeLabel(row.api) }}</span></el-tooltip>
             <template v-else-if="column.key === 'receivedAt'">{{ formatLogTime(row.receivedAt) }}</template>
             <el-tag v-else-if="column.key === 'result'" :type="resultTagType[row.result]">{{ resultLabel[row.result] }}</el-tag>
-            <template v-else-if="column.key === 'publication'"><el-tag v-if="row.mode !== 'sync'" :type="PUBLICATION_TYPE[row.publication] || 'info'">{{ PUBLICATION_LABEL[row.publication] || '—' }}</el-tag><span v-else>—</span></template>
+            <template v-else-if="column.key === 'publication'"><el-tag v-if="row.mode !== 'sync'" :type="PUBLICATION_TYPE[row.publication] || 'info'">{{ PUBLICATION_LABEL[row.publication] || '—' }}</el-tag><span v-else>-</span></template>
             <template v-else-if="column.key === 'duration'"><span class="duration-value">{{ requestDuration(row, now).text }}</span></template>
           </template>
         </el-table-column>
@@ -378,9 +390,9 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
 
 <style scoped>
 .return-applicant { margin-bottom: 8px; }
-.log-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
-.log-source-ip,.log-operation { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.duration-value { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.log-id,.log-operation { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.duration-value { font-variant-numeric: tabular-nums; }
 .request-table :deep(.el-table__row) { cursor: pointer; }
 .logs-filters { display: grid; grid-template-columns: minmax(242px,1.1fr) minmax(260px,1.1fr) minmax(200px,.9fr) minmax(220px,1fr) auto; gap: 8px 10px; margin-bottom: 0; }
 .filter-row { display: contents; }
@@ -390,14 +402,11 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
 .logs-filters :deep(.el-form-item) { display: flex; align-items: center; margin: 0; min-width: 0; }
 .logs-filters :deep(.el-form-item__label) { width: 64px; flex-shrink: 0; padding: 0 6px 0 0; justify-content: flex-start; line-height: 36px; height: 36px; white-space: nowrap; font-size: 13px; }
 .logs-filters .log-user-filter :deep(.el-form-item__label),.logs-filters .log-feature-filter :deep(.el-form-item__label) { width: 76px; }
-.logs-filters .log-publication-filter :deep(.el-form-item__label) { width: 90px; }
 .logs-filters :deep(.el-form-item__content) { min-width: 0; flex: 1; }
 .logs-filters :deep(.el-date-editor) { width: 100%; min-width: 0; }
 .logs-filters :deep(.el-select) { width: 100% !important; }
 .log-scope { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-bottom: 0; font-size: 13px; color: var(--abis-muted); }
-.request-table :deep(.cell) { padding-inline: 8px; overflow-wrap: anywhere; }.request-table :deep(.el-tag) { padding-inline: 6px; font-size: 12px; }
-.request-table :deep(.el-scrollbar__bar.is-horizontal) { height: 10px; bottom: 0; background: #e7edf5; z-index: 4; }
-.request-table :deep(.el-scrollbar__bar.is-horizontal .el-scrollbar__thumb) { background: #536784; opacity: .8; }
+.request-table :deep(.el-tag) { padding-inline: 6px; font-size: 12px; }
 @media(min-width:768px) and (max-width:1199px) {
  .logs-filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
  .filter-row--primary { display: contents; }
@@ -417,7 +426,7 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
  .more-filters { display: inline-flex; grid-column: 1; grid-row: 4; justify-self: start; }
  .logs-filters .log-actions { grid-column: 2; justify-self: end; grid-row: 4; }
  .filter-row--secondary { display: none; }.filter-row--secondary.is-expanded { display: grid; grid-column: 1 / -1; grid-row: 5; gap: 8px; }
- .logs-filters :deep(.el-form-item__label),.logs-filters .log-user-filter :deep(.el-form-item__label),.logs-filters .log-feature-filter :deep(.el-form-item__label),.logs-filters .log-publication-filter :deep(.el-form-item__label) { width: 90px; }
+ .logs-filters :deep(.el-form-item__label),.logs-filters .log-user-filter :deep(.el-form-item__label),.logs-filters .log-feature-filter :deep(.el-form-item__label) { width: 90px; }
 }
 @media(min-width:768px) and (max-width:959px) {
  .logs-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
