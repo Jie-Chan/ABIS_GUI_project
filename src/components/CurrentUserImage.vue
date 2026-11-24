@@ -3,9 +3,11 @@ import { onScopeDispose, ref, watch } from 'vue'
 import api from '@/api'
 import UiIcon from '@/components/UiIcon.vue'
 import { fingerLabel } from '@/constants/applicant'
+import { logText } from '@/locales/logs.js'
 import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 
-const props = defineProps({ title: String, userId: { default: null }, feature: String, fingerPosition: { default: null }, emptyMessage: { default: '' } })
+const props = defineProps({ title: String, userId: { default: null }, feature: String, fingerPosition: { default: null }, imageUrl: { type: String, default: undefined }, emptyMessage: { default: '' } })
+const emit = defineEmits(['retry'])
 const { logImagePreview } = consoleDisplayConfig
 const state = ref('missing')
 const image = ref(null)
@@ -17,7 +19,12 @@ async function loadImage() {
   image.value = null
   imageLoaded.value = false
   previewVisible.value = false
-  if (props.emptyMessage || !props.userId) { state.value = 'missing'; return }
+  if (props.emptyMessage || (!props.userId && props.imageUrl === undefined)) { state.value = 'missing'; return }
+  if (props.imageUrl !== undefined) {
+    if (props.imageUrl) image.value = { imageUrl: props.imageUrl, fingerPosition: props.fingerPosition, key: current }
+    state.value = props.imageUrl ? 'available' : 'missing'
+    return
+  }
   state.value = 'loading'
   try {
     const result = await api.getUserImage({ userId: props.userId, feature: props.feature, fingerPosition: props.fingerPosition })
@@ -26,13 +33,23 @@ async function loadImage() {
       || (props.feature === 'finger' && props.fingerPosition && result.fingerPosition !== props.fingerPosition)) {
       state.value = 'missing'; return
     }
-    image.value = result
+    image.value = { ...result, key: current }
     state.value = result.status === 'deleted' ? 'deleted' : result.status === 'available' && result.imageUrl ? 'available' : 'missing'
   } catch {
     if (current === sequence) state.value = 'failed'
   }
 }
-watch(() => [props.userId, props.feature, props.fingerPosition, props.emptyMessage], loadImage, { immediate: true })
+function retryImage() {
+  if (props.imageUrl === undefined) loadImage()
+  else emit('retry')
+}
+watch([
+  () => props.userId,
+  () => props.feature,
+  () => props.fingerPosition,
+  () => props.imageUrl,
+  () => Boolean(props.emptyMessage),
+], loadImage, { immediate: true })
 onScopeDispose(() => { sequence++ })
 </script>
 
@@ -41,20 +58,20 @@ onScopeDispose(() => { sequence++ })
     <header class="image-heading"><div class="image-title"><h3>{{ title }}</h3><span v-if="feature === 'finger' && !emptyMessage" class="image-position">{{ fingerLabel(image?.fingerPosition || fingerPosition) }}</span></div><slot name="heading" /></header>
     <div class="comparison-frame" :aria-busy="!emptyMessage && (state === 'loading' || (state === 'available' && !imageLoaded))" aria-live="polite">
       <template v-if="!emptyMessage && state === 'available'">
-        <button type="button" class="zoom-trigger" :disabled="!imageLoaded" :aria-label="`放大${title}`" @click="previewVisible = true"><img :key="image.imageUrl" :src="image.imageUrl" :alt="`${title} ${userId} ${feature === 'face' ? '人脸' : fingerLabel(image.fingerPosition)}`" :class="{ pending: !imageLoaded }" @load="imageLoaded = true" @error="state = 'failed'" /></button>
-        <span v-if="!imageLoaded" class="image-loading">图像加载中…</span>
+        <button type="button" class="zoom-trigger" :disabled="!imageLoaded" :aria-label="logText('image.zoom', { title })" @click="previewVisible = true"><img :key="image.key" :src="image.imageUrl" :alt="`${title} ${userId} ${feature === 'face' ? logText('modalities.face') : fingerLabel(image.fingerPosition)}`" :class="{ pending: !imageLoaded }" @load="imageLoaded = true" @error="state = 'failed'" /></button>
+        <span v-if="!imageLoaded" class="image-loading">{{ logText('image.loading') }}</span>
       </template>
       <div v-else class="image-placeholder">
         <UiIcon :name="emptyMessage ? 'search' : feature === 'finger' ? 'fingerprint' : 'face'" :size="44" />
-        <p>{{ emptyMessage || ({ loading: '图像加载中…', missing: '暂无可用图像', deleted: '图像已删除或不存在', failed: '图像加载失败' }[state]) }}</p>
-        <el-button v-if="!emptyMessage && state === 'failed'" link type="primary" :aria-label="`${title}重新加载`" @click="loadImage">重新加载</el-button>
+        <p>{{ emptyMessage || logText(`image.${state}`) }}</p>
+        <el-button v-if="!emptyMessage && state === 'failed'" link type="primary" :aria-label="logText('image.reloadImage', { title })" @click="retryImage">{{ logText('image.reload') }}</el-button>
       </div>
     </div>
-    <p class="image-user">申请人 ID：<span>{{ userId || '—' }}</span></p>
+    <p class="image-user">{{ logText('image.userId') }}<span>{{ userId || '—' }}</span></p>
     <el-dialog v-model="previewVisible" :title="`${title} · ${userId || '—'}`" :width="`min(${logImagePreview.width}px, calc(100vw - 24px))`" align-center append-to-body class="comparison-preview">
-      <p class="preview-user">申请人 ID：{{ userId }}<template v-if="feature === 'finger'"> · {{ fingerLabel(image?.fingerPosition || fingerPosition) }}</template></p>
+      <p class="preview-user">{{ logText('image.userId') }}{{ userId }}<template v-if="feature === 'finger'"> · {{ fingerLabel(image?.fingerPosition || fingerPosition) }}</template></p>
       <img v-if="previewVisible && imageLoaded" class="preview-image" :src="image.imageUrl" :alt="`${title} ${userId}`" :style="{ height: `min(64dvh, ${logImagePreview.maxImageHeight}px)` }" />
-      <template #footer><el-button @click="previewVisible = false">关闭预览</el-button></template>
+      <template #footer><el-button @click="previewVisible = false">{{ logText('image.closePreview') }}</el-button></template>
     </el-dialog>
     <slot />
   </article>

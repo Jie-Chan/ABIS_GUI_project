@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import HostMetricChart from '@/components/HostMetricChart.vue'
 import { monitorText } from '@/locales/monitor'
-import { localDisplayName } from '@/utils/displayName'
 
 const props = defineProps({
   instances: { type: Array, required: true },
@@ -14,7 +13,7 @@ const windowEnd = computed(() => Date.parse(props.trend?.windowEnd) || Date.now(
 const sources = computed(() => {
   const histories = new Map((props.trend?.history ?? []).map(entry => [entry.hostId, entry.points]))
   return props.instances.map((instance, index) => ({
-    series: { key: `instance-${index}`, label: localDisplayName(instance.displayName), color: colors[index % colors.length] },
+    series: { key: `instance-${index}`, label: instance.name, color: colors[index % colors.length] },
     points: histories.get(instance.hostId) ?? [],
   }))
 })

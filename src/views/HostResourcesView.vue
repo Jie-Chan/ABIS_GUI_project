@@ -67,11 +67,7 @@ const selectedHostId = ref(null)
 const highlightedStatus = ref('all')
 const directoryCollapsed = ref(false)
 const multipleHosts = computed(() => (directory.value?.length ?? 0) > 1)
-const canExpandDirectory = computed(() => multipleHosts.value && directoryCollapsed.value)
-const collapseLabel = monitorText('actions.collapseDirectory')
-const expandLabel = monitorText('actions.expandDirectory')
-const collapseButton = ref(null)
-const expandButton = ref(null)
+const directoryToggleLabel = computed(() => monitorText(directoryCollapsed.value ? 'actions.expandDirectory' : 'actions.collapseDirectory'))
 const roster = ref(null)
 const detailContent = ref(null)
 const rangeId = ref(DEFAULT_HOST_RESOURCE_RANGE)
@@ -214,18 +210,15 @@ async function revealHost(id) {
   await nextTick()
   if (selectedHostId.value !== id || directoryCollapsed.value) return
   const row = Array.from(roster.value?.querySelectorAll('[data-host-id]') ?? []).find(item => item.dataset.hostId === id)
-  row?.scrollIntoView({ block: 'nearest' })
+  row?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
 watch(selectedHostId, id => {
   if (targetId.value === id) revealHost(id)
 })
 
-async function toggleDirectory() {
+function toggleDirectory() {
   directoryCollapsed.value = !directoryCollapsed.value
-  await nextTick()
-  const visibleButton = directoryCollapsed.value ? expandButton.value : collapseButton.value
-  visibleButton?.focus()
   if (!directoryCollapsed.value) revealHost(selectedHostId.value)
 }
 
@@ -284,48 +277,49 @@ onBeforeUnmount(stop)
       :note="failureNote" :message="pageFeedback"
       :failed="loadFailed" :loading="loading" @retry="refresh" />
 
-    <div class="host-layout" :class="{ 'has-visible-directory': multipleHosts && !directoryCollapsed }">
-      <aside v-if="multipleHosts" v-show="!directoryCollapsed" id="host-directory" class="host-directory monitor-panel"
-        :aria-label="monitorText('accessibility.directory')">
-        <div class="host-directory-header">
-          <span class="roster-title">{{ monitorText('accessibility.directory') }}</span>
-          <button ref="collapseButton" type="button" class="roster-toggle" :aria-label="collapseLabel" :title="collapseLabel"
-            aria-expanded="true" aria-controls="host-directory" @click="toggleDirectory">
-            <UiIcon class="roster-chevron" name="arrow" :size="16" />
+    <div class="host-layout" :class="{ 'has-directory': multipleHosts, 'has-visible-directory': multipleHosts && !directoryCollapsed }">
+      <MonitorDetailHeader v-if="multipleHosts" class="host-layout-header"
+        :title="selectedHost?.name || monitorText('nav.hosts')" :failure="failure"
+        :range-id="selectedHost?.mapped ? rangeId : undefined" :loading="loading" @update:range-id="rangeId = $event" @retry="refresh">
+        <template #leading>
+          <button type="button" class="roster-toggle monitor-action"
+            :aria-label="directoryToggleLabel" :title="directoryToggleLabel" :aria-expanded="!directoryCollapsed"
+            aria-controls="host-directory" @click="toggleDirectory">
+            <UiIcon name="menu" :size="16" />
+            <UiIcon class="roster-toggle-arrow" name="arrow" :size="12" />
           </button>
-        </div>
-        <div ref="roster" class="host-roster monitor-panel-body">
-          <section v-for="group in groups" :key="group.id" class="host-group" :aria-labelledby="'host-group-' + group.id">
-            <h2 :id="'host-group-' + group.id">{{ group.label }}</h2>
-            <ul>
-              <li v-for="host in group.hosts" :key="host.hostId" :data-host-id="host.hostId">
-                <button type="button" class="host-row host-toggle" :class="highlightClass(host.status)"
-                  :aria-pressed="selectedHostId === host.hostId" aria-controls="host-detail" @click="selectHost(host.hostId)">
-                  <span class="host-name" :title="host.name">{{ host.name }}</span>
-                  <span class="host-status" :data-status="host.status.category">{{ host.status.label }}</span>
-                </button>
-              </li>
-            </ul>
-          </section>
-        </div>
-      </aside>
+        </template>
+        <span v-if="selectedHost?.ip" class="host-ip">{{ selectedHost.ip }}</span>
+      </MonitorDetailHeader>
+      <div v-if="multipleHosts" class="host-directory-clip">
+        <aside id="host-directory" class="host-directory monitor-panel" :inert="directoryCollapsed"
+          :aria-label="monitorText('accessibility.directory')">
+          <div ref="roster" class="host-roster monitor-panel-body">
+            <section v-for="group in groups" :key="group.id" class="host-group" :aria-label="group.label">
+              <ul>
+                <li v-for="host in group.hosts" :key="host.hostId" :data-host-id="host.hostId">
+                  <button type="button" class="host-row host-toggle" :class="highlightClass(host.status)"
+                    :data-status="host.status.category" :aria-pressed="selectedHostId === host.hostId"
+                    aria-controls="host-detail" @click="selectHost(host.hostId)">
+                    <span class="host-name" :title="host.name">{{ host.name }}</span>
+                    <span class="host-status" :data-status="host.status.category">{{ host.status.label }}</span>
+                  </button>
+                </li>
+              </ul>
+            </section>
+          </div>
+        </aside>
+      </div>
 
       <section id="host-detail" class="host-detail monitor-panel" :aria-label="monitorText('accessibility.hostDetail')">
         <div v-if="!multipleHosts && pageFeedback" class="host-page-feedback monitor-feedback" :class="{ 'is-error': loadFailed }">
           <span role="status">{{ pageFeedback }}</span>
           <MonitorRetryButton v-if="loadFailed" :loading="loading" @retry="refresh" />
         </div>
-        <MonitorDetailHeader v-if="selectedHost || canExpandDirectory" :title="selectedHost?.name" :failure="failure"
-          :range-id="selectedHost?.mapped ? rangeId : undefined" :loading="loading" @update:range-id="rangeId = $event" @retry="refresh">
-          <template #leading v-if="canExpandDirectory">
-            <button ref="expandButton" type="button" class="roster-expand monitor-action" :aria-label="expandLabel" :title="expandLabel"
-              aria-expanded="false" aria-controls="host-directory" @click="toggleDirectory">
-              <UiIcon name="menu" :size="14" />
-              {{ monitorText('accessibility.directory') }}
-            </button>
-          </template>
-          <span v-if="selectedHost?.ip" class="host-ip">{{ selectedHost.ip }}</span>
-          <span v-if="selectedHost && !multipleHosts" class="host-status" :data-status="selectedHost.status.category">{{ selectedHost.status.label }}</span>
+        <MonitorDetailHeader v-if="selectedHost && !multipleHosts" :title="selectedHost.name" :failure="failure"
+          :range-id="selectedHost.mapped ? rangeId : undefined" :loading="loading" @update:range-id="rangeId = $event" @retry="refresh">
+          <span v-if="selectedHost.ip" class="host-ip">{{ selectedHost.ip }}</span>
+          <span class="host-status" :data-status="selectedHost.status.category">{{ selectedHost.status.label }}</span>
         </MonitorDetailHeader>
         <div ref="detailContent" class="host-detail-content monitor-panel-body">
           <template v-if="selectedHost?.mapped">
@@ -362,38 +356,40 @@ onBeforeUnmount(stop)
 </template>
 
 <style scoped>
-.host-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; min-height: 0; }
-.host-directory-header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--abis-border);
+.host-layout {
+  --directory-duration: 200ms;
+  --directory-gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
 }
-.roster-title { font-size: 13px; font-weight: 600; }
-.roster-toggle {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  padding: 0;
+.host-layout > .host-layout-header {
+  grid-column: 1 / -1;
+  min-height: 48px;
+  margin-block-end: 8px;
+  padding: 8px 12px;
   border: 1px solid var(--abis-border);
-  border-radius: 5px;
+  border-radius: 8px;
   background: #fff;
-  color: var(--el-color-primary-dark-2);
 }
-.roster-toggle:hover { background: var(--el-color-primary-light-9); }
-.roster-toggle:focus-visible { outline-offset: -1px; }
-.roster-expand:hover { background: var(--el-color-primary-light-8); }
-.roster-chevron { transform: rotate(180deg); }
-.host-roster { padding: 8px; }
-.host-group + .host-group { margin-top: 10px; }
-.host-group h2 { margin: 0; padding: 7px 10px; color: var(--abis-muted); font-size: 12px; font-weight: 600; }
-.host-group ul { margin: 0; padding: 0; list-style: none; }
+.roster-toggle {
+  flex: none;
+  width: 36px;
+  min-height: 32px;
+  gap: 2px;
+  padding: 0;
+}
+.roster-toggle:hover { background: var(--el-color-primary-light-8); }
+.roster-toggle-arrow { transition: transform var(--directory-duration) ease; }
+.roster-toggle[aria-expanded="true"] .roster-toggle-arrow { transform: rotate(180deg); }
+.host-directory-clip { display: grid; min-width: 0; min-height: 0; overflow: clip; }
+.host-directory { visibility: hidden; transition: visibility 0s var(--directory-duration); }
+.has-visible-directory .host-directory { visibility: visible; transition-delay: 0s; }
+.host-roster { padding: 8px; opacity: 0; transition: opacity 110ms ease; }
+.has-visible-directory .host-roster { opacity: 1; transition-delay: 80ms; }
+.host-group + .host-group { margin-top: 12px; }
+.host-group ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .host-row {
   display: flex;
   align-items: center;
@@ -412,6 +408,14 @@ onBeforeUnmount(stop)
 .host-row:hover, .host-row[aria-pressed="true"] { background: #edf3ff; }
 .host-row[aria-pressed="true"], .host-row.is-highlighted { box-shadow: inset 3px 0 var(--el-color-primary); }
 .host-row.is-highlighted { background: #edf3ff; }
+.host-row.is-highlighted[data-status="normal"] {
+  background: var(--el-color-success-light-9);
+  box-shadow: inset 3px 0 var(--el-color-success);
+}
+.host-row.is-highlighted[data-status="abnormal"] {
+  background: var(--el-color-danger-light-9);
+  box-shadow: inset 3px 0 var(--el-color-danger);
+}
 .host-row.is-dimmed { background: var(--el-fill-color-light); color: var(--abis-muted); }
 .host-row.is-dimmed[aria-pressed="true"] { box-shadow: inset 3px 0 var(--el-color-primary-light-5); }
 .host-row:focus-visible { outline-offset: -2px; }
@@ -438,14 +442,40 @@ onBeforeUnmount(stop)
   .host-resources { grid-template-rows: minmax(0, 1fr); }
   .host-resources.has-directory { grid-template-rows: auto minmax(0, 1fr); }
   .host-layout { grid-template-rows: minmax(0, 1fr); }
-  .host-layout.has-visible-directory { grid-template-columns: clamp(252px, 22vw, 288px) minmax(0, 1fr); }
+  .host-layout.has-directory {
+    --directory-width: clamp(252px, 22vw, 288px);
+    grid-template-columns: 0px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 0px;
+    transition: grid-template-columns var(--directory-duration) ease, column-gap var(--directory-duration) ease;
+  }
+  .host-layout.has-visible-directory { grid-template-columns: var(--directory-width) minmax(0, 1fr); column-gap: var(--directory-gap); }
+  .host-directory-clip { grid-template-rows: minmax(0, 1fr); }
+  .host-directory { width: var(--directory-width); }
 }
 @media (max-width: 839px) {
-  .roster-chevron { transform: rotate(-90deg); }
+  .roster-toggle-arrow { transform: rotate(90deg); }
+  .roster-toggle[aria-expanded="true"] .roster-toggle-arrow { transform: rotate(-90deg); }
+  .host-directory-clip {
+    grid-template-rows: minmax(0, 0fr);
+    margin-block-end: 0px;
+    transition: grid-template-rows var(--directory-duration) ease, margin-block-end var(--directory-duration) ease;
+  }
+  .has-visible-directory .host-directory-clip { grid-template-rows: minmax(0, 1fr); margin-block-end: var(--directory-gap); }
   .metric-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
-  .host-layout { gap: 12px; }
+  .host-layout { --directory-gap: 12px; }
+  .host-layout > .host-layout-header { gap: 6px 8px; }
+  .host-layout-header :deep(.detail-identity) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 8px;
+  }
+  .host-layout-header .host-ip { grid-column: 2; }
   .host-readings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-layout.has-directory, .host-directory-clip, .host-directory, .host-roster, .roster-toggle-arrow { transition: none; }
 }
 </style>

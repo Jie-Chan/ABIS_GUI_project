@@ -1,6 +1,6 @@
 {
   "hub": {
-    "baseUrl": "http://10.200.51.121:8090",
+    "baseUrl": "http://10.200.51.30:8090",
     "usernameEnv": "ABIS_BESZEL_USERNAME",
     "passwordEnv": "ABIS_BESZEL_PASSWORD",
     "tokenEnv": "ABIS_BESZEL_TOKEN"
@@ -9,59 +9,78 @@
     {
       "hostId": "app-1",
       "displayName": { "zh-CN": "应用服务器 01", "en-US": "Application Server 01" },
-      "ip": "10.200.51.121",
-      "systemId": "kyko4g04ez19xq7",
-      "services": {
-	      "face": "emptech-abis-face", "fingerprint": "emptech-abis-finger", "abis-system": "emptech-abis-system", "gateway": "emptech-abis-gateway", "postgresql": "emptech-abis-postgres", "minio": "emptech-abis-minio"}
+      "ip": "10.200.51.30",
+      "systemId": "8l0ndo3bqdm1c01",
+      "services": { "abis-system": "emptech-abis-system", "gateway": "emptech-abis-gateway" },
+      "serviceDisplayNames": {
+        "abis-system": { "zh-CN": "ABIS_System 01" },
+        "gateway": { "zh-CN": "ABIS Gateway 01" }
+      }
     },
     {
       "hostId": "app-2",
       "displayName": { "zh-CN": "应用服务器 02", "en-US": "Application Server 02" },
-      "ip": "10.200.51.30",
-      "systemId": "gf4ps8686yrud6e",
-      "services": { "abis-system": "abis-system", "gateway": null }
+      "ip": "10.200.51.58",
+      "systemId": "5vai1yu2cov1zwv",
+      "services": { "abis-system": "emptech-abis-system", "gateway": "emptech-abis-gateway" },
+      "serviceDisplayNames": {
+        "abis-system": { "zh-CN": "ABIS_System 02" },
+        "gateway": { "zh-CN": "ABIS Gateway 02" }
+      }
     },
     {
       "hostId": "algorithm-vm-1",
       "displayName": { "zh-CN": "算法服务 VM1", "en-US": "Algorithm Service VM1" },
-      "ip": "10.200.51.58",
-      "systemId": "isk5pirtupwa6n1",
-      "services": { "face": null, "fingerprint": null }
+      "ip": "172.17.100.85",
+      "systemId": "domm5lu5i2i15sn",
+      "services": { "face": "emptech-abis-face", "fingerprint": "emptech-abis-finger" },
+      "serviceDisplayNames": {
+        "face": { "zh-CN": "人脸服务 01", "en-US": "Face Service 01" },
+        "fingerprint": { "zh-CN": "指纹服务 01", "en-US": "Fingerprint Service 01" }
+      }
     },
     {
       "hostId": "algorithm-vm-2",
       "displayName": { "zh-CN": "算法服务 VM2", "en-US": "Algorithm Service VM2" },
-      "ip": "10.200.51.124",
-      "systemId": null,
-      "services": { "face": null, "fingerprint": null }
+      "ip": "172.17.100.86",
+      "systemId": "nsf3ybzh6cdbe4l",
+      "services": { "face": "emptech-abis-face", "fingerprint": "emptech-abis-finger" },
+      "serviceDisplayNames": {
+        "face": { "zh-CN": "人脸服务 02", "en-US": "Face Service 02" },
+        "fingerprint": { "zh-CN": "指纹服务 02", "en-US": "Fingerprint Service 02" }
+      }
     },
     {
       "hostId": "database-vm-1",
       "displayName": { "zh-CN": "PostgreSQL VM1", "en-US": "PostgreSQL VM1" },
-      "ip": "10.200.51.125",
-      "systemId": null,
-      "services": { "postgresql": null }
+      "ip": "172.17.100.81",
+      "systemId": "78vi5utmr68cvbl",
+      "services": { "postgresql": "emptech-abis-patroni" },
+      "serviceDisplayNames": { "postgresql": { "zh-CN": "PostgreSQL 01" } }
     },
     {
       "hostId": "database-vm-2",
       "displayName": { "zh-CN": "PostgreSQL VM2", "en-US": "PostgreSQL VM2" },
-      "ip": "10.200.51.126",
-      "systemId": null,
-      "services": { "postgresql": null }
+      "ip": "172.17.100.82",
+      "systemId": "1ledmyf4kzckdhs",
+      "services": { "postgresql": "emptech-abis-patroni" },
+      "serviceDisplayNames": { "postgresql": { "zh-CN": "PostgreSQL 02" } }
     },
     {
       "hostId": "database-vm-3",
       "displayName": { "zh-CN": "PostgreSQL VM3", "en-US": "PostgreSQL VM3" },
-      "ip": "10.200.51.127",
-      "systemId": null,
-      "services": { "postgresql": null }
+      "ip": "172.17.100.83",
+      "systemId": "c1yvtpzqvzm4epw",
+      "services": { "postgresql": "emptech-abis-patroni" },
+      "serviceDisplayNames": { "postgresql": { "zh-CN": "PostgreSQL 03" } }
     },
     {
       "hostId": "minio-vm",
       "displayName": { "zh-CN": "MinIO VM", "en-US": "MinIO VM" },
-      "ip": "10.200.51.128",
-      "systemId": null,
-      "services": { "minio": null }
+      "ip": "172.17.100.25",
+      "systemId": "cwmvzwq9mo6bg52",
+      "services": { "minio": "emptech-abis-minio" },
+      "serviceDisplayNames": { "minio": { "zh-CN": "MinIO" } }
     }
   ]
 }

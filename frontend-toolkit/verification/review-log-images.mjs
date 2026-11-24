@@ -14,7 +14,7 @@ const pass=s=>{checks.push(s);console.log('PASS',s)}
 const loaded=()=>page.waitForFunction(()=>!document.querySelector('.el-loading-mask,.el-button.is-loading'))
 const button=name=>page.getByRole('button',{name,exact:true})
 const drawer=page.getByRole('dialog',{name:'请求详情',exact:true}),source=drawer.locator('.comparison-image').nth(0),candidate=drawer.locator('.comparison-image').nth(1)
-const open=async n=>{await page.locator('.request-table .el-table__row').filter({hasText:`REQ-${String(n).padStart(8,'0')}`}).first().click();await drawer.waitFor();await page.waitForFunction(()=>{const d=document.querySelector('.request-log-drawer');return d&&Math.abs(d.getBoundingClientRect().right-innerWidth)<2})}
+const open=async n=>{await page.locator('.request-table .el-table__row').filter({hasText:`REQ-${String(n).padStart(8,'0')}`}).first().click();await drawer.waitFor();await page.waitForFunction(()=>{const d=document.querySelector('.request-log-drawer'),overlay=d?.closest('.el-overlay');return overlay&&Math.abs(d.getBoundingClientRect().right-overlay.getBoundingClientRect().right)<2})}
 const close=async()=>{await drawer.getByRole('button',{name:'关闭',exact:true}).click();await drawer.waitFor({state:'hidden'})}
 const showResponse=async()=>{await drawer.getByRole('tab',{name:'接口报文',exact:true}).click();const h=drawer.getByRole('button',{name:'响应结果',exact:true});if(await h.getAttribute('aria-expanded')==='false')await h.click()}
 const images=async()=>{await drawer.getByRole('tab',{name:'图像比对',exact:true}).click();await drawer.locator('.request-image-comparison').waitFor();await page.waitForFunction(()=>[...document.querySelectorAll('.comparison-frame')].every(el=>el.getAttribute('aria-busy')!=='true'))}
@@ -34,8 +34,7 @@ const fixture=async(candidates,extra={})=>{
 }
 const restore=async()=>{await page.evaluate(async()=>{const api=(await import('/src/api/index.js')).default;api.listLogs=window.originalLogList;api.getUserImage=window.trackedImage});await button('重置').click();await loaded()}
 try{
- await page.goto(`${base}/login`);await page.locator('.login-content input').nth(0).fill('admin');await page.locator('.login-content input').nth(1).fill('admin123');await button('登录').click();await page.waitForURL('**/monitor')
- await page.getByRole('menuitem',{name:'日志查询',exact:true}).click();await loaded()
+ await page.goto(`${base}/login?redirect=%2Flogs`);await page.locator('.login-content input').nth(0).fill('admin');await page.locator('.login-content input').nth(1).fill('admin123');await button('登录').click();await page.waitForURL('**/logs');await loaded()
  await page.evaluate(async()=>{const api=(await import('/src/api/index.js')).default;window.originalLogList=api.listLogs;window.originalImage=api.getUserImage;window.imageCalls=[];window.trackedImage=async q=>{window.imageCalls.push({...q});return window.originalImage(q)};api.getUserImage=window.trackedImage})
  await open(1);assert.deepEqual(await drawer.getByRole('tab').allTextContents(),['处理过程','接口报文']);assert.equal(await drawer.getByLabel('ABIS 响应 JSON').count(),0);await showResponse();assert.equal(await drawer.getByLabel('ABIS 响应 JSON').count(),1);await close()
  await open(3);assert.equal(await drawer.getByRole('tab',{name:'处理过程',exact:true}).getAttribute('aria-selected'),'true');assert.equal(await drawer.locator('.request-image-comparison').count(),0);assert.deepEqual(await page.evaluate(()=>window.imageCalls),[])

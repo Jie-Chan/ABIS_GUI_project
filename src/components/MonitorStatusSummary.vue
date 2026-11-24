@@ -70,6 +70,16 @@ function preview(event, status = 'all') {
   white-space: nowrap;
 }
 .summary-button[aria-pressed="true"] { background: var(--el-color-primary-light-9); border-color: var(--el-color-primary-light-7); }
+.summary-button[data-status="normal"][aria-pressed="true"] {
+  background: var(--el-color-success-light-9);
+  border-color: var(--el-color-success-light-7);
+  color: var(--el-color-success);
+}
+.summary-button[data-status="abnormal"][aria-pressed="true"] {
+  background: var(--el-color-danger-light-9);
+  border-color: var(--el-color-danger-light-7);
+  color: var(--el-color-danger);
+}
 .summary-count { color: var(--el-text-color-primary); font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
 [data-status="normal"] .summary-count { color: var(--el-color-success); }
 [data-status="abnormal"] .summary-count { color: var(--el-color-danger); }

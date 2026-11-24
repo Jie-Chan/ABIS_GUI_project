@@ -1,0 +1,19 @@
+{
+  "hands": {
+    "left": "Left hand",
+    "right": "Right hand"
+  },
+  "fingerPositions": {
+    "left_thumb": { "label": "Left thumb", "shortLabel": "Thumb" },
+    "left_index": { "label": "Left index finger", "shortLabel": "Index finger" },
+    "left_middle": { "label": "Left middle finger", "shortLabel": "Middle finger" },
+    "left_ring": { "label": "Left ring finger", "shortLabel": "Ring finger" },
+    "left_little": { "label": "Left little finger", "shortLabel": "Little finger" },
+    "right_thumb": { "label": "Right thumb", "shortLabel": "Thumb" },
+    "right_index": { "label": "Right index finger", "shortLabel": "Index finger" },
+    "right_middle": { "label": "Right middle finger", "shortLabel": "Middle finger" },
+    "right_ring": { "label": "Right ring finger", "shortLabel": "Ring finger" },
+    "right_little": { "label": "Right little finger", "shortLabel": "Little finger" }
+  },
+  "unknownFinger": "Unspecified finger position"
+}

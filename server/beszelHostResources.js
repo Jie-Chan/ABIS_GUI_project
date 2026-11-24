@@ -9,6 +9,13 @@ const SAMPLE_FIELDS = [
   'stats.du', 'stats.d', 'stats.dp', 'stats.dio', 'stats.dios', 'stats.b',
 ].join(',')
 
+function localizedNames(displayName, fallback) {
+  const zh = typeof displayName?.['zh-CN'] === 'string' ? displayName['zh-CN'].trim() : ''
+  const en = typeof displayName?.['en-US'] === 'string' ? displayName['en-US'].trim() : ''
+  const name = zh || fallback || en
+  return name ? { 'zh-CN': name, ...(en ? { 'en-US': en } : {}) } : undefined
+}
+
 export function loadBeszelConfig(file) {
   let config
   try {
@@ -28,7 +35,7 @@ export function loadBeszelConfig(file) {
   const hostIds = new Set()
   const systemIds = new Set()
   const hosts = config.hosts.map(entry => {
-    const { hostId, systemId = null, displayName, ip, group, services = {} } = entry ?? {}
+    const { hostId, systemId = null, displayName, ip, group, services = {}, serviceDisplayNames } = entry ?? {}
     if (typeof hostId !== 'string' || !hostId.trim() || hostIds.has(hostId)
       || (systemId !== null && (typeof systemId !== 'string' || !/^[a-z0-9]{15}$/i.test(systemId) || systemIds.has(systemId)))) {
       throw new Error('config/beszel.json 含无效主机、无效系统 ID 或重复映射')
@@ -41,14 +48,13 @@ export function loadBeszelConfig(file) {
     if (group !== undefined && (typeof group !== 'string' || !Object.hasOwn(HOST_RESOURCE_GROUPS, group))) {
       throw new Error('config/beszel.json 的主机分组无效')
     }
-    const names = { 'zh-CN': typeof displayName?.['zh-CN'] === 'string' ? displayName['zh-CN'].trim() || hostId : hostId }
-    if (typeof displayName?.['en-US'] === 'string' && displayName['en-US'].trim()) names['en-US'] = displayName['en-US'].trim()
+    const instanceNames = Object.fromEntries(Object.keys(services).map(id => [id, localizedNames(serviceDisplayNames?.[id])]))
     hostIds.add(hostId)
     if (systemId) systemIds.add(systemId)
-    const host = { hostId, displayName: names, mapped: systemId !== null }
+    const host = { hostId, displayName: localizedNames(displayName, hostId), mapped: systemId !== null }
     if (typeof ip === 'string' && ip.trim()) host.ip = ip.trim()
     if (group !== undefined) host.group = group
-    return { host, systemId, services }
+    return { host, systemId, services, instanceNames }
   })
   return { baseUrl, hub, envNames, hosts }
 }
@@ -76,6 +82,13 @@ function containerStatus(serviceId, record, now) {
   return /^(up|running)\b/.test(state) ? 'running' : 'unknown'
 }
 
+function containerNetworkRate(bytesPerSecond, legacyMiBPerSecond) {
+  if (bytesPerSecond != null) return metric(bytesPerSecond)
+  // Match the Hub's zero fallback for an existing container sample.
+  const rate = metric(legacyMiBPerSecond ?? 0)
+  return rate === null ? null : metric(rate * 1024 ** 2)
+}
+
 function containerHistory(records, name, start, end) {
   const points = new Map()
   for (const record of records) {
@@ -87,8 +100,8 @@ function containerHistory(records, name, start, end) {
       collectedAt: new Date(time).toISOString(),
       cpuPercent: metric(stats.c),
       memoryUsedMiB: metric(stats.m),
-      netRxBps: metric(stats.b?.[1]),
-      netTxBps: metric(stats.b?.[0]),
+      netRxBps: containerNetworkRate(stats.b?.[1], stats.nr),
+      netTxBps: containerNetworkRate(stats.b?.[0], stats.ns),
     })
   }
   return [...points].sort(([first], [second]) => first - second).map(([, point]) => point)
@@ -179,9 +192,9 @@ export function beszelHostResourcesPlugin(config, env, { abisTarget } = {}) {
     systemId,
     host: { id: host.hostId, name: host.displayName['zh-CN'], ...(host.ip ? { ip: host.ip } : {}) },
   }))
-  const serviceHosts = hosts.flatMap(({ host, systemId, services }) => {
-    const containers = Object.entries(services).filter(([, name]) => name !== null)
-    return containers.length ? [{ host, systemId, services: Object.fromEntries(containers) }] : []
+  const serviceHosts = hosts.flatMap(mapping => {
+    const containers = Object.entries(mapping.services).filter(([, name]) => name !== null)
+    return containers.length ? [{ ...mapping, services: Object.fromEntries(containers) }] : []
   })
   const identity = env[hub.usernameEnv]
   const password = env[hub.passwordEnv]
@@ -337,13 +350,15 @@ export function beszelHostResourcesPlugin(config, env, { abisTarget } = {}) {
     const servicesById = new Map()
     const history = []
     let trendFailed = false
-    serviceHosts.forEach(({ host, services }, index) => {
+    serviceHosts.forEach(({ host, services, instanceNames }, index) => {
       const data = results[index]
       for (const [serviceId, name] of Object.entries(services)) {
         const record = data.current.get(name)
+        const instanceDisplayName = instanceNames?.[serviceId]
         if (!servicesById.has(serviceId)) servicesById.set(serviceId, { serviceId, instances: [] })
         servicesById.get(serviceId).instances.push({
           hostId: host.hostId, displayName: host.displayName, ...(host.ip ? { ip: host.ip } : {}),
+          ...(instanceDisplayName ? { instanceDisplayName } : {}),
           status: containerStatus(serviceId, record, end),
         })
         if (serviceId !== selected) continue

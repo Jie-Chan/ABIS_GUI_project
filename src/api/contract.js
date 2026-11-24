@@ -31,7 +31,7 @@
  * @property {number} fingerCount 当前指纹记录数
  * @property {string} enrolledAt 首次人脸注册成功时间，整人重采保留历史值
  * @property {string|null} updatedAt 首次采集之后最近一次成功注册或删除；仅首次采集时为 null
- * @property {EnrollmentChange[]} [changes] Mock 详情随附的入库变更
+ * @property {EnrollmentChange[]} [changes] 详情随附的入库变更
  * @property {EnrollmentRecord[]} [records] 列表记录用于显示缩略图，详情记录用于显示当前入库原图和质量分
  */
 
@@ -211,7 +211,7 @@
  * @property {string} operatedAt
  * @property {string} operator
  * @property {'admin'|'operator'} role
- * @property {string} roleLabel
+ * @property {string} [roleLabel] Mock 兼容展示字段，联调接口使用 role
  * @property {string} action
  * @property {string} target
  * @property {string} beforeValue
@@ -261,6 +261,20 @@
  */
 
 /**
+ * @typedef {Object} LogComparisonImage
+ * @property {string|null} userId
+ * @property {string|null} fingerPosition
+ * @property {string|null} imageUrl
+ */
+
+/**
+ * @typedef {Object} LogComparisonImages
+ * @property {'face'|'finger'} feature
+ * @property {boolean} complete 已收到完整的查重候选结果
+ * @property {Array<{probe: LogComparisonImage, candidates: Array<LogComparisonImage & {rank: number, score: number|null}>}>} groups
+ */
+
+/**
  * 契约本身 —— 两个适配器都按此实现。
  *
  * ⚠⚠ startTime / endTime 是 **'YYYY-MM-DD HH:mm:ss' 字符串**。
@@ -275,8 +289,7 @@
  * @property {(payload: {oldPassword: string, newPassword: string}) => Promise<void>} changePassword 本人改密；身份来自当前会话，不接受目标账户 ID
  * @property {(params?: PageParams & {keyword?: string}) => Promise<{total: number, items: Account[]}>} listAccounts
  * @property {(params?: ApplicantQueryParams) => Promise<{total: number, items: Applicant[]}>} listApplicants 当前库内按 userId 去重的人员，不能从调用日志推算
- * @property {(userId: string) => Promise<Applicant & {records: EnrollmentRecord[]}>} getApplicant
- * @property {(userId: string, options?: {signal?: AbortSignal}) => Promise<EnrollmentChange[]>} getApplicantChanges 查询已生效的入库变更
+ * @property {(userId: string) => Promise<Applicant & {records: EnrollmentRecord[], changes: EnrollmentChange[]}>} getApplicant
  * @property {(query: {userId: string, feature: 'face'|'finger', fingerPosition?: string|null}) => Promise<{userId: string, feature: string, fingerPosition: string|null, status: 'available'|'missing'|'deleted', recordId?: string|null, imageUrl: string|null}>} getUserImage 按当前有效入库记录查询图像；仅明确删除时返回 deleted，临时读取失败抛错。真实 GUI 后端取图接口待对接。
  * @property {(payload: {username: string, displayName: string, role: 'admin'|'operator', phone?: string, email?: string, remark?: string}) => Promise<Account & {initialPassword?: string}>} createAccount
  * @property {(id: number, payload: Partial<Account>) => Promise<Account>} updateAccount
@@ -290,6 +303,7 @@
  * @property {(scenario: RecaptureScenario) => Promise<{scenario: RecaptureScenario, userId: string}>} setRecaptureScenario 仅 Mock，切换当前会话的共享业务快照，default 恢复完整的默认快照
  * @property {(params?: LogQueryParams) => Promise<{total: number, items: LogRecord[], serverTime: string}>} listLogs serverTime 为本次响应计算使用的带时区 ISO 8601 服务端时间；未结束请求以此校准并用 performance.now() 累计
  * @property {(requestId: string, options?: {signal?: AbortSignal}) => Promise<LogRecord>} getLog 按完整 ID 查询请求详情和原始报文
+ * @property {(requestId: string, options?: {signal?: AbortSignal}) => Promise<LogComparisonImages>} [getLogComparisonImages] HTTP 模式按请求 ID 获取待查图像和候选图像，候选按本次响应顺序返回
  * @property {(params?: AuditQueryParams) => Promise<{total: number, items: AuditRecord[], demoDateRange?: {start: string, end: string}}>} listAudits demoDateRange 为全部 Mock 样例的日期覆盖范围，独立于当前筛选
  * @property {(params?: LogQueryParams) => Promise<Blob>} exportLogs 所有未结束请求共用生成导出结果时的同一服务端时点；耗时单位与列表一致
  * @property {(params?: AuditQueryParams) => Promise<Blob>} exportAudits
@@ -302,7 +316,7 @@
 export const API_METHODS = [
   'login', 'logout', 'getSession', 'changePassword',
   'listAccounts', 'createAccount', 'updateAccount', 'deleteAccount', 'resetPassword',
-  'listApplicants', 'getApplicant', 'getApplicantChanges', 'getUserImage',
+  'listApplicants', 'getApplicant', 'getUserImage',
   'getThresholds', 'updateThresholds',
   'getHealth', 'getHostResources', 'getRecaptureScenario', 'setRecaptureScenario',
   'listLogs', 'getLog', 'listAudits',

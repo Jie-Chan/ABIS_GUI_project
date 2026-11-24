@@ -1,7 +1,15 @@
 {
   "columns": {
+    "requestId": "请求 ID",
+    "userId": "申请人 ID",
     "modality": "模态",
-    "apiType": "接口类型"
+    "apiType": "接口类型",
+    "receivedAt": "接收时间",
+    "sourceIp": "请求来源 IP",
+    "result": "执行状态",
+    "publication": "发布状态",
+    "duration": "请求耗时",
+    "actions": "操作"
   },
   "modalities": {
     "face": "人脸",
@@ -13,5 +21,131 @@
     "identification": "1:N查重",
     "enrollment": "注册",
     "delete": "删除"
+  },
+  "results": {
+    "success": "成功",
+    "failure": "失败",
+    "running": "处理中",
+    "waiting": "等待处理",
+    "unknown": "待人工核查"
+  },
+  "publications": { "published": "已发布", "pending": "待发布", "none": "暂无最终响应", "sync": "—" },
+  "modes": { "sync": "同步", "async": "异步", "unknown": "未记录" },
+  "filters": {
+    "requestPlaceholder": "输入完整业务请求 ID",
+    "applicantPlaceholder": "输入完整申请人 ID",
+    "timeRange": "时间范围",
+    "modality": "生物模态",
+    "expand": "更多筛选",
+    "collapse": "收起筛选",
+    "withCount": "{label}（{count}）",
+    "disabled": "不可选"
+  },
+  "list": {
+    "returnToApplicant": "返回申请人详情",
+    "relatedRequests": "当前显示本次入库变更关联的请求",
+    "allApplicantRequests": "查看该申请人全部日志",
+    "empty": "暂无匹配记录",
+    "searchFailed": "查询失败，请重试",
+    "exportTip": "导出当前查询的全部日志字段"
+  },
+  "duration": { "total": "请求总耗时", "elapsed": "已用时", "handling": "ABIS 接口处理耗时", "exportTotal": "总耗时" },
+  "detail": {
+    "title": "请求详情",
+    "summaryLabel": "请求信息",
+    "copyId": "复制请求 ID",
+    "idCopied": "请求 ID 已复制",
+    "copyFailed": "复制失败，请选择请求 ID 手动复制",
+    "publicationStatus": "响应发布状态",
+    "businessResult": "业务结果摘要",
+    "callMode": "调用方式",
+    "historicalError": "历史异常",
+    "showEvent": "查看事件",
+    "reviewGuide": "请结合请求 ID、申请人 ID 和接收时间核对 ABIS 侧处理记录。",
+    "collectionDelayed": "日志可能尚未齐全",
+    "collectionDelayedDetail": "按已有记录展示状态，迟到的日志不会覆盖入口字段或已确认结果。",
+    "attempt": "ABIS 调用尝试",
+    "selectAttempt": "选择 ABIS 调用尝试",
+    "process": "处理过程",
+    "messages": "接口报文",
+    "images": "图像比对",
+    "operation": "{modality}{api}",
+    "spacedOperation": "{modality} {api}"
+  },
+  "summary": {
+    "actions": { "enrollment": "注册", "identification": "查重", "delete": "删除", "comparison": "比对", "verification": "核验", "other": "业务处理" },
+    "timeout": "等待 ABIS 响应超时，执行结果未确认。",
+    "unconfirmed": "执行结果未确认。{description}",
+    "success": "{action}成功",
+    "successCandidates": "{action}成功 · 候选 {count} 条",
+    "successPending": "{action}成功 · 响应待发布",
+    "successRetried": "{action}成功 · 重试后完成",
+    "failure": "{action}失败",
+    "failurePublished": "{action}失败 · 失败响应已发布",
+    "failurePending": "{action}失败 · 失败响应待发布",
+    "retryPending": "{action} · 等待调用重试",
+    "withStatus": "{action} · {status}"
+  },
+  "stages": {
+    "ADAPTER_RECEIVED": "接收请求",
+    "ADAPTER_CALLING": "调用 ABIS",
+    "ABIS_HANDLING": "ABIS 处理",
+    "ADAPTER_RESPONDED": "发布结果"
+  },
+  "stageStatuses": { "WAITING": "等待中", "RUNNING": "进行中", "SUCCESS": "成功", "FAILED": "失败", "UNKNOWN": "结果未知", "notApplicable": "不适用", "retryPending": "待重试" },
+  "eventStatuses": { "STARTED": "已开始", "SUCCESS": "成功", "FAILED": "失败" },
+  "events": {
+    "timeline": "阶段时间线",
+    "received": "接收请求",
+    "processing": "业务处理",
+    "responded": "发送响应",
+    "payload": "申请人 ID：{userId} · 接口类型：{api}",
+    "caller": "调用方：{caller}",
+    "errorCode": "错误码",
+    "observedAt": "采集时间 {time}，排序与耗时仍使用事件发生时间。",
+    "startedAt": "开始 {time}",
+    "endedAt": "结束 {time}",
+    "missingReceived": "暂无接收请求记录。",
+    "missingResponded": "暂无发送响应记录。",
+    "notApplicable": "该阶段确定不会执行。",
+    "empty": "暂无采集到的 Event，不据此推断业务结果。"
+  },
+  "messages": {
+    "request": "请求参数",
+    "response": "响应结果",
+    "requestJson": "ABIS 请求 JSON",
+    "responseJson": "ABIS 响应 JSON",
+    "missingRequest": "暂无请求参数记录",
+    "missingResponse": "暂无响应正文记录"
+  },
+  "comparison": {
+    "title": "查重图像比对",
+    "loading": "正在加载图像比对",
+    "readFailed": "读取图像比对失败，请重试",
+    "probeItem": "待查条目",
+    "probeOption": "待查条目 {number}",
+    "candidateControls": "切换候选图像",
+    "candidateOption": "候选 {number}",
+    "imageSource": "图像为当前入库版本",
+    "probeImage": "待查图像",
+    "candidateImage": "候选图像",
+    "responseOrigin": "本次响应",
+    "rank": "候选排名：{rank}",
+    "score": "比对分数：{score}",
+    "failure": "本次查重失败",
+    "empty": "本次查重无候选",
+    "waiting": "查重处理中",
+    "missing": "暂无查重结果"
+  },
+  "image": {
+    "zoom": "放大{title}",
+    "loading": "图像加载中…",
+    "missing": "暂无可用图像",
+    "deleted": "图像已删除或不存在",
+    "failed": "图像加载失败",
+    "reload": "重新加载",
+    "reloadImage": "{title}重新加载",
+    "userId": "申请人 ID：",
+    "closePreview": "关闭预览"
   }
 }

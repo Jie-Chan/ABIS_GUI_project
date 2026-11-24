@@ -1,6 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import api from '@/api'
+import { computed, ref, watch } from 'vue'
 import { FINGER_HANDS, FINGER_POSITIONS, fingerLabel } from '@/constants/applicant'
 import { LOG_FEATURE_LABEL } from '@/constants/log'
 import { formatDisplayDateTime } from '@/utils/datetime'
@@ -16,14 +15,10 @@ const props = defineProps({
   formatTime: { type: Function, default: formatDisplayDateTime },
   imagePreview: { type: Object, default: () => DEFAULT_APPLICANT_DISPLAY.imagePreview },
 })
-const emit = defineEmits(['retry', 'closed', 'opened', 'change-log', 'changes-loaded'])
+defineEmits(['retry', 'closed', 'opened', 'change-log'])
 const activeTab = defineModel('activeTab', { type: String, default: 'images' })
 const imageRecord = ref(null)
 const imageVisible = ref(false)
-const changes = ref(null)
-const changesLoading = ref(false)
-const changesError = ref('')
-let changesRequest
 const changeOperations = new Map([
   ['enroll', t('applicants.changeOperations.enroll')],
   ['delete', t('applicants.changeOperations.delete')],
@@ -41,42 +36,10 @@ function changeOperationLabel({ feature, operation }) {
   return modality + (changeOperations.get(operation) ?? operation ?? '') || '—'
 }
 
-async function loadChanges() {
-  const userId = props.detail?.userId
-  if (!userId || changesRequest) return
-  const request = new AbortController()
-  changesRequest = request
-  changesLoading.value = true
-  changesError.value = ''
-  try {
-    const records = await api.getApplicantChanges(userId, { signal: request.signal })
-    if (request.signal.aborted) return
-    changes.value = records
-    if (activeTab.value === 'changes') emit('changes-loaded')
-  } catch (e) {
-    if (!request.signal.aborted) changesError.value = e.message || '读取入库变更记录失败'
-  } finally {
-    if (changesRequest === request) {
-      changesRequest = null
-      changesLoading.value = false
-    }
-  }
-}
-
-watch([visible, () => props.detail, activeTab], ([open, detail, tab], [wasOpen, previousDetail]) => {
-  if (open !== wasOpen || detail !== previousDetail) {
-    imageVisible.value = false
-    imageRecord.value = null
-    changesRequest?.abort()
-    changesRequest = null
-    changes.value = open && Array.isArray(detail?.changes) ? detail.changes : null
-    changesLoading.value = false
-    changesError.value = ''
-  }
-  if (open && detail && tab === 'changes' && changes.value === null) loadChanges()
-}, { immediate: true })
-
-onBeforeUnmount(() => changesRequest?.abort())
+watch([visible, () => props.detail], () => {
+  imageVisible.value = false
+  imageRecord.value = null
+})
 function chosen(slot) { return latestEnrollmentRecord(slot.records) }
 function openImage(record) { imageRecord.value = record; imageVisible.value = true }
 </script>
@@ -118,11 +81,7 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
         </div>
           </el-tab-pane>
           <el-tab-pane label="入库变更记录" name="changes">
-            <div v-if="changesError" class="detail-failure">
-              <el-alert :title="changesError" type="error" :closable="false" />
-              <el-button @click="loadChanges">重新读取</el-button>
-            </div>
-            <el-table v-else v-loading="changesLoading" :aria-busy="changesLoading" :data="changes ?? []" class="enrollment-changes" :empty-text="changesLoading ? '正在读取入库变更记录' : '暂无已记录的入库变更'" border>
+            <el-table :data="detail.changes ?? []" class="enrollment-changes" empty-text="暂无已记录的入库变更" border>
               <el-table-column label="操作类型" min-width="125"><template #default="{ row }">{{ changeOperationLabel(row) }}</template></el-table-column>
               <el-table-column label="生效时间" min-width="200"><template #default="{ row }">{{ formatTime(row.effectiveAt) }}</template></el-table-column>
               <el-table-column label="操作" width="100" fixed="right"><template #default="{ row }"><el-button v-if="row.requestId" link type="primary" @click="$emit('change-log', row)">查看日志</el-button><span v-else>—</span></template></el-table-column>

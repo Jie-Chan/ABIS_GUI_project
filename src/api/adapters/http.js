@@ -1,7 +1,8 @@
 import axios from 'axios'
 import { SESSION_EXPIRED_EVENT, TOKEN_KEY } from '../config'
+import { LocalizedError, managementError } from '../errors'
 import { readHealth, readHostResources } from '../monitoring'
-import { applicantDetailRecord, applicantListRecord } from './applicantImages'
+import { applicantDetailRecord, applicantListRecord, loadBiometricConfig, readThumbnail } from './applicantImages'
 import { normalizeLogFeature } from '@/constants/log'
 import { ROLE } from '@/constants/roles'
 import { OPTIONAL_ACCOUNT_FIELDS } from '@/utils/account'
@@ -24,13 +25,6 @@ async function errorBody(data) {
   catch { return null }
 }
 
-function apiError(body, fallback, status) {
-  return Object.assign(new Error(body?.msg || body?.message || fallback), {
-    code: body?.errorKey || body?.code,
-    status,
-  })
-}
-
 function expireSession(config) {
   const authorization = config?.headers?.get('Authorization')
   if (authorization && authorization === `Bearer ${localStorage.getItem(TOKEN_KEY)}`) {
@@ -41,20 +35,17 @@ function expireSession(config) {
 function businessError(response, body, fallback) {
   const status = body?.code === 401 ? 401 : response.status
   if (status === 401) expireSession(response.config)
-  return apiError(body, fallback, status)
+  return managementError(body, { url: response.config.url, status, fallback })
 }
 
 http.interceptors.response.use(response => response, async error => {
   if (axios.isCancel(error)) throw error
   const response = error.response
-  const isLogin = error.config?.url === '/auth/login'
   if (response?.status === 401) expireSession(error.config)
   const body = await errorBody(response?.data)
-  let message = '无法连接管理 API，请检查联调地址与网络'
-  if (error.code === 'ECONNABORTED') message = '接口请求超时，请稍后重试'
-  else if (response?.status === 401) message = isLogin ? '用户名或密码有误' : '登录状态已失效，请重新登录'
-  else if (response) message = `接口请求失败（HTTP ${response.status}）`
-  throw apiError(body, message, response?.status)
+  const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+  const fallback = response ? 'errors.http' : timedOut ? 'errors.timeout' : 'errors.network'
+  throw managementError(body, { url: error.config?.url, status: response?.status, fallback })
 })
 
 const PAGE = ['page', 'pageSize']
@@ -73,16 +64,20 @@ function query(source = {}, fields) {
   )))
 }
 
-async function json(config) {
+async function requestData(config) {
   const response = await http.request(config)
   const body = response.data
   if (!body || typeof body !== 'object' || !Number.isInteger(body.code)) {
-    throw new Error('管理 API 响应缺少有效的业务码 code')
+    throw new LocalizedError('errors.response.businessCode')
   }
-  if (body.code !== 0) throw businessError(response, body, '管理 API 操作失败')
-  const { data } = body
+  if (body.code !== 0) throw businessError(response, body)
+  return body.data
+}
+
+async function json(config) {
+  const data = await requestData(config)
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new Error('管理 API 响应缺少有效的业务对象 data')
+    throw new LocalizedError('errors.response.businessData')
   }
   return data
 }
@@ -93,19 +88,19 @@ const getUserImage = params => get('/images/current', query(params, ['userId', '
 
 async function confirmOperation(method, url, data) {
   const result = await send(method, url, data)
-  if (result.success !== true) throw apiError(result, '服务端未确认操作成功')
+  if (result.success !== true) throw managementError(result, { url, fallback: 'errors.response.operationUnconfirmed' })
 }
 
 function page(data) {
   if (!Array.isArray(data.items) || !Number.isSafeInteger(data.total) || data.total < 0) {
-    throw new Error('列表响应缺少有效的 items 或 total')
+    throw new LocalizedError('errors.response.list')
   }
   return data
 }
 
 function accountIdentity(account) {
   if (account?.id == null || !account.username || !Object.values(ROLE).includes(account.role)) {
-    throw new Error('认证响应缺少有效的账户或角色')
+    throw new LocalizedError('errors.response.account')
   }
   return account
 }
@@ -113,7 +108,7 @@ function accountIdentity(account) {
 const accountPath = id => `/accounts/${encodeURIComponent(id)}`
 
 function logRecord(record) {
-  if (typeof record?.requestId !== 'string' || !record.requestId) throw new Error('日志记录缺少请求 ID')
+  if (typeof record?.requestId !== 'string' || !record.requestId) throw new LocalizedError('errors.response.logMissingId')
   const stages = (record.stages ?? []).map(stage => {
     const attemptId = stage.attemptId ?? stage.events?.find(event => event.attemptId)?.attemptId ?? record.requestId
     return {
@@ -136,28 +131,62 @@ function logRecord(record) {
   }
 }
 
+async function logComparisonImages(record) {
+  const feature = normalizeLogFeature(record.modality ?? record.feature)
+  if (!['face', 'finger'].includes(feature)) throw new LocalizedError('errors.response.comparisonModality')
+
+  const { requestBody, responseBody } = record
+  const complete = record.result === 'success' && responseBody?.code === 200
+  const results = complete ? responseBody.results : []
+  if (!Array.isArray(results) || results.some(group => !Array.isArray(group?.target))) {
+    throw new LocalizedError('errors.response.comparisonCandidates')
+  }
+
+  const params = Array.isArray(requestBody?.params) ? requestBody.params.filter(Boolean) : []
+  const { fingerPositions } = feature === 'finger' ? await loadBiometricConfig() : {}
+  const position = image => feature === 'finger' ? image?.fingerPosition ?? fingerPositions?.[image?.bioType] ?? null : null
+  const group = (probe, targets = []) => ({
+    probe: {
+      userId: probe?.userId ?? record.userId ?? null,
+      fingerPosition: position(probe) ?? record.fingerPosition ?? null,
+      ...readThumbnail(probe ?? {}, feature),
+    },
+    candidates: targets.map((target, index) => ({
+      userId: target?.userId ?? null,
+      rank: index + 1,
+      score: target?.score ?? null,
+      fingerPosition: position(target),
+      ...readThumbnail({ url: target?.url }, feature),
+    })),
+  })
+
+  const groups = results.length
+    ? results.map(({ bioId, target }) => group(params.find(param => bioId != null && param.bioId === bioId), target))
+    : params.map(probe => group(probe))
+  return { feature, complete, groups }
+}
+
 async function download(url, params) {
   const response = await http.get(url, { params, responseType: 'blob' })
   const { data } = response
-  if (!(data instanceof Blob) || !data.size) throw new Error('导出接口未返回有效文件')
+  if (!(data instanceof Blob) || !data.size) throw new LocalizedError('errors.response.exportFile')
   if (/json/i.test(data.type)) {
     const body = await errorBody(data)
-    const message = '导出接口返回了 JSON 响应'
-    if (body?.code !== 0) throw businessError(response, body, message)
-    throw new Error(message)
+    if (body?.code !== 0) throw businessError(response, body, 'errors.response.exportJson')
+    throw new LocalizedError('errors.response.exportJson')
   }
-  if (/html/i.test(data.type)) throw new Error('导出接口返回了网页，请检查管理 API 地址')
+  if (/html/i.test(data.type)) throw new LocalizedError('errors.response.exportHtml')
   return data
 }
 
 async function unavailable() {
-  throw new Error('该功能不在本次 HTTP 联调范围内')
+  throw new LocalizedError('errors.unavailable')
 }
 
 export default {
   async login(username, password) {
     const { token, account } = await send('post', '/auth/login', { username, password })
-    if (typeof token !== 'string' || !token.trim()) throw new Error('登录响应缺少 Token')
+    if (typeof token !== 'string' || !token.trim()) throw new LocalizedError('errors.response.token')
     return { token, account: accountIdentity(account) }
   },
   logout: () => confirmOperation('post', '/auth/logout'),
@@ -171,11 +200,14 @@ export default {
     return page(await get('/accounts', query(params, [...PAGE, 'keyword'])))
   },
   async createAccount(payload) {
-    const { account, temporaryPassword } = await send('post', '/accounts', pick(payload, ['username', 'displayName', 'role', ...OPTIONAL_ACCOUNT_FIELDS]))
+    const { temporaryPassword, ...account } = await send('post', '/accounts', pick(payload, ['username', 'displayName', 'role', ...OPTIONAL_ACCOUNT_FIELDS]))
     return { ...accountIdentity(account), initialPassword: temporaryPassword }
   },
   updateAccount: (id, payload) => send('patch', accountPath(id), pick(payload, ACCOUNT_CHANGES)),
-  deleteAccount: id => confirmOperation('delete', accountPath(id)),
+  async deleteAccount(id) {
+    const deleted = await requestData({ method: 'delete', url: accountPath(id) })
+    if (deleted !== true) throw new LocalizedError('errors.response.accountDeletion')
+  },
   resetPassword: id => send('post', `${accountPath(id)}/reset-password`),
 
   async listApplicants(params) {
@@ -184,15 +216,11 @@ export default {
   },
   async getApplicant(userId) {
     const detail = await get(`/applicants/${encodeURIComponent(userId)}`)
-    if (detail.userId !== userId) throw new Error('申请人详情的 ID 与所选申请人不一致')
-    delete detail.changes
-    return applicantDetailRecord(detail)
-  },
-  async getApplicantChanges(userId, { signal } = {}) {
-    const { changes } = await get(`/applicants/${encodeURIComponent(userId)}/changes`, undefined, signal)
-    if (!Array.isArray(changes)) throw new Error('入库变更响应缺少有效的 changes')
-    if (changes.some(change => change?.userId !== userId)) throw new Error('入库变更记录的申请人 ID 与所选申请人不一致')
-    return changes
+    if (detail.userId !== userId) throw new LocalizedError('errors.response.applicantId')
+    const changes = detail.changes ?? []
+    if (!Array.isArray(changes)) throw new LocalizedError('errors.response.applicantChanges')
+    if (changes.some(change => change?.userId !== userId)) throw new LocalizedError('errors.response.changeApplicantId')
+    return applicantDetailRecord({ ...detail, changes })
   },
   getUserImage,
 
@@ -202,8 +230,13 @@ export default {
   },
   async getLog(requestId, { signal } = {}) {
     const record = logRecord(await get(`/logs/${encodeURIComponent(requestId)}`, undefined, signal))
-    if (record.requestId !== requestId) throw new Error('日志详情的请求 ID 与所选记录不一致')
+    if (record.requestId !== requestId) throw new LocalizedError('errors.response.logId')
     return record
+  },
+  async getLogComparisonImages(requestId, { signal } = {}) {
+    const record = await get(`/logs/${encodeURIComponent(requestId)}/comparison-images`, undefined, signal)
+    if (record.requestId !== requestId) throw new LocalizedError('errors.response.comparisonId')
+    return logComparisonImages(record)
   },
   exportLogs: params => download('/logs/export', query(params, LOG_FILTERS)),
   async listAudits(params) {

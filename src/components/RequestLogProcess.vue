@@ -1,6 +1,7 @@
 <script setup>
 import RequestLogStage from '@/components/RequestLogStage.vue'
 import { computed, ref, nextTick, watch } from 'vue'
+import { logText } from '@/locales/logs.js'
 const props = defineProps({ record: { type: Object, required: true }, visible: Boolean })
 const root = ref(null)
 const focusedEvent = ref(null)
@@ -21,7 +22,7 @@ defineExpose({ focusEvent })
 </script>
 <template>
   <div ref="root" class="request-process" :class="{ 'sync-process': record.mode === 'sync' }">
-    <section aria-label="阶段时间线" class="request-stages">
+    <section :aria-label="logText('events.timeline')" class="request-stages">
       <div class="stage-timeline" :class="{ 'stage-timeline--async': record.mode === 'async' }">
         <div v-for="stage in record.stages" :key="`${record.requestId}-${visible}-${stage.instanceId}`" class="timeline-step">
           <RequestLogStage :stage="stage" :request-id="record.requestId || ''" :default-expanded="true" :caller="record.caller" :focused-event="focusedEvent" :request-summary="requestSummary" />

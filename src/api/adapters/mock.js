@@ -14,7 +14,8 @@ import { buildAuditRecords } from '@/mock/audit'
 import { formatDateTime } from '@/utils/datetime'
 import { requestDuration, projectRequest, formatLogTime, currentRequestStage, isRequestComplete } from '@/utils/log'
 import { PUBLICATION_LABEL, STAGE_LABEL } from '@/constants/log'
-import { normalizeAuditAction } from '@/constants/audit'
+import { normalizeAuditAction, normalizeAuditResult } from '@/constants/audit'
+import auditLabels from '@/locales/zh-CN/audits.json' with { type: 'json' }
 import { THRESHOLD_KEYS, THRESHOLD_MAX } from '@/constants/threshold'
 import { LOG_FEATURE_LABEL, LOG_RESULT_LABEL } from '@/constants/log'
 import { optionalAccountFields } from '@/utils/account'
@@ -70,18 +71,6 @@ function currentAccount() {
   const account = accounts.find(item => item.id === sessionAccountId && item.enabled)
   if (!account) throw new Error('登录状态已失效，请重新登录')
   return account
-}
-
-async function readApplicant(userId) {
-  await delay()
-  if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new Error('没有申请人查看权限')
-  const person = applicants.find(item => item.userId === userId)
-  if (!person) throw new Error('申请人不存在或已不在库中')
-  return person
-}
-
-function copyApplicantChanges(person) {
-  return person.changes.map(change => ({ ...change, requestIds: [...change.requestIds] }))
 }
 
 function managedAccount(id) {
@@ -293,12 +282,15 @@ export default {
   },
 
   async getApplicant(userId) {
-    const person = await readApplicant(userId)
-    return { ...person, records: person.records.map(record => ({ ...record })), changes: copyApplicantChanges(person) }
-  },
-
-  async getApplicantChanges(userId) {
-    return copyApplicantChanges(await readApplicant(userId))
+    await delay()
+    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new Error('没有申请人查看权限')
+    const person = applicants.find(item => item.userId === userId)
+    if (!person) throw new Error('申请人不存在或已不在库中')
+    return {
+      ...person,
+      records: person.records.map(record => ({ ...record })),
+      changes: person.changes.map(change => ({ ...change, requestIds: [...change.requestIds] })),
+    }
   },
 
   // 模拟 GUI 后端查询当前 PostgreSQL 入库记录，再返回 MinIO 图像链接。
@@ -432,14 +424,21 @@ function filterLogs(list, { startTime, endTime, userId = '', requestId = '', req
  * ⚠ 同 filterLogs：时间维度按 'YYYY-MM-DD HH:mm:ss' 字符串比较，格式不符会静默过滤为空。
  */
 function filterAudits(list, { startTime, endTime, operator, action, result, sortOrder = 'descending' } = {}) {
+  const actionCode = normalizeAuditAction(action)
+  const resultCode = normalizeAuditResult(result)
   const filtered = list.filter((r) => {
     if (startTime && r.operatedAt < startTime) return false
     if (endTime && r.operatedAt > endTime) return false
     if (operator?.trim() && r.operator !== operator.trim()) return false
-    if (action && normalizeAuditAction(r.action) !== normalizeAuditAction(action)) return false
-    if (result && r.result !== result) return false
+    if (actionCode && r.action !== actionCode) return false
+    if (resultCode && r.result !== resultCode) return false
     return true
-  }).map(row => ({ ...row, action: normalizeAuditAction(row.action) }))
+  }).map(row => ({
+    ...row,
+    action: auditLabels.actions[row.action] ?? row.action,
+    result: auditLabels.results[row.result] ?? row.result,
+    ...(row.failureCategory ? { failureCategory: auditLabels.failureCategories[row.failureCategory] ?? row.failureCategory } : {}),
+  }))
   const direction = sortOrder === 'ascending' ? 1 : -1
   return filtered.sort((a, b) => {
     const first = Date.parse(a.operatedAt), second = Date.parse(b.operatedAt)

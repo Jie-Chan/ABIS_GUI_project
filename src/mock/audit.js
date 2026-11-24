@@ -9,7 +9,7 @@
  * 查询与导出行为本身不计入审计范围。
  */
 import { ROLE, ROLE_LABEL } from '@/constants/roles'
-import { AUDIT_ACTION } from '@/constants/audit'
+import { AUDIT_ACTION, AUDIT_RESULT } from '@/constants/audit'
 import { formatDateTime } from '@/utils/datetime'
 
 const OPERATORS = [
@@ -20,11 +20,8 @@ const OPERATORS = [
 
 /** 七个动作（八条记录）。hasChange 为 true 时才有变更前后值（需求 2.2） */
 const ACTIONS = [
-  { action: AUDIT_ACTION.LOGIN_SUCCESS,     target: '—',                    hasChange: false },
-  // failed 标记「本次操作失败」这一**机器事实**；结果文案由它派生，
-  // 不得反过来用 action 的中文文案去判断——文案一旦翻译，判断会静默失配，
-  // 全部登录失败记录会改报「成功」，且无报错、无测试可拦。
-  { action: AUDIT_ACTION.LOGIN_FAILED,      target: '—',                    hasChange: false, failed: true },
+  { action: AUDIT_ACTION.LOGIN,            target: '—',                    hasChange: false },
+  { action: AUDIT_ACTION.LOGIN,            target: '—',                    hasChange: false, failed: true },
   { action: AUDIT_ACTION.LOGOUT,            target: '—',                    hasChange: false },
   { action: AUDIT_ACTION.UPDATE_THRESHOLD, target: '人脸 1:N 去重阈值',    hasChange: true,  from: 70,  to: 75 },
   { action: AUDIT_ACTION.UPDATE_THRESHOLD, target: '指纹 1:N 去重阈值',    hasChange: true,  from: 50,  to: 55 },
@@ -54,8 +51,8 @@ export function buildAuditRecords(total = 64) {
       // 变更前后值仅变更类操作填写（需求 2.2）
       beforeValue: spec.hasChange ? String(spec.from) : '',
       afterValue: spec.hasChange ? String(spec.to) : '',
-      result: spec.failed ? '失败' : '成功',
-      ...(spec.failed && i % 16 === 1 ? { failureCategory: '凭据校验失败' } : {}),
+      result: spec.failed ? AUDIT_RESULT.FAILURE : AUDIT_RESULT.SUCCESS,
+      ...(spec.failed && i % 16 === 1 ? { failureCategory: 'invalid_credentials' } : {}),
       sourceIp: operator.ip,
       sessionId: `sess-${String(1000 + Math.floor(i / 4))}`,
     })

@@ -1,10 +1,15 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 import { formatDateTime } from '@/utils/datetime'
+import { t } from '@/locales'
 
 const range = defineModel({ type: Array, default: () => [] })
 const { timeRangeShortcuts } = consoleDisplayConfig
+const dateText = key => t(`common.dateRange.${key}`)
+const shortcuts = computed(() => timeRangeShortcuts.map(item => ({
+  ...item, text: t(`common.dateRange.shortcuts.${item.id}`, {}, item.text),
+})))
 const narrow = ref(false)
 const opened = ref(false)
 const endpoint = ref('start')
@@ -42,30 +47,30 @@ function shortcut(item) {
 }
 function confirm() {
   const values = ['start', 'end'].map(key => `${dates.value[key]} ${times.value[key].length === 5 ? `${times.value[key]}:00` : times.value[key]}`)
-  if (!dates.value.start || !dates.value.end || !times.value.start || !times.value.end) { validation.value = '请选择完整的起止日期和时间'; return }
-  if (values[0] > values[1]) { validation.value = '结束时间须晚于或等于开始时间'; return }
+  if (!dates.value.start || !dates.value.end || !times.value.start || !times.value.end) { validation.value = 'incomplete'; return }
+  if (values[0] > values[1]) { validation.value = 'invalidOrder'; return }
   range.value = values
   opened.value = false
 }
 function clear() { range.value = []; opened.value = false }
 </script>
 <template>
-  <el-date-picker v-if="!narrow" v-model="range" type="datetimerange" :shortcuts="timeRangeShortcuts" value-format="YYYY-MM-DD HH:mm:ss" start-placeholder="开始时间" end-placeholder="结束时间" popper-class="query-date-popper" />
+  <el-date-picker v-if="!narrow" v-model="range" type="datetimerange" :shortcuts="shortcuts" value-format="YYYY-MM-DD HH:mm:ss" :start-placeholder="dateText('startTime')" :end-placeholder="dateText('endTime')" popper-class="query-date-popper" />
   <div v-else class="range-field">
-    <button type="button" class="range-trigger" aria-label="选择时间范围" @click="open">
-      <span :class="{ placeholder: !range?.[0] }">{{ range?.[0] || '开始时间' }}</span><span class="separator">至</span><span :class="{ placeholder: !range?.[1] }">{{ range?.[1] || '结束时间' }}</span>
+    <button type="button" class="range-trigger" :aria-label="dateText('select')" @click="open">
+      <span :class="{ placeholder: !range?.[0] }">{{ range?.[0] || dateText('startTime') }}</span><span class="separator">{{ dateText('separator') }}</span><span :class="{ placeholder: !range?.[1] }">{{ range?.[1] || dateText('endTime') }}</span>
     </button>
-    <el-dialog v-model="opened" title="选择时间范围" class="single-month-range" width="min(540px, calc(100vw - 24px))" top="12px" append-to-body>
-      <div v-if="timeRangeShortcuts.length" class="range-shortcuts"><el-button v-for="item in timeRangeShortcuts" :key="item.id" size="small" @click="shortcut(item)">{{ item.text }}</el-button></div>
+    <el-dialog v-model="opened" :title="dateText('select')" class="single-month-range" width="min(540px, calc(100vw - 24px))" top="12px" append-to-body>
+      <div v-if="shortcuts.length" class="range-shortcuts"><el-button v-for="item in shortcuts" :key="item.id" size="small" @click="shortcut(item)">{{ item.text }}</el-button></div>
       <div class="range-endpoints">
-        <button v-for="key in ['start', 'end']" :key="key" type="button" :class="{ selected: endpoint === key }" @click="pickEndpoint(key)">{{ key === 'start' ? '开始日期' : '结束日期' }}<strong>{{ dates[key] || '请选择日期' }}</strong></button>
+        <button v-for="key in ['start', 'end']" :key="key" type="button" :class="{ selected: endpoint === key }" @click="pickEndpoint(key)">{{ dateText(`${key}Date`) }}<strong>{{ dates[key] || dateText('selectDate') }}</strong></button>
       </div>
       <el-calendar v-model="calendarDate" class="range-calendar">
         <template #date-cell="{ data }"><button type="button" :aria-label="data.day" :class="{ 'range-day': true, 'is-endpoint': data.day === dates.start || data.day === dates.end, 'in-range': dates.start && dates.end && data.day > dates.start && data.day < dates.end }" @click.stop="choose(data.day)">{{ Number(data.day.slice(-2)) }}</button></template>
       </el-calendar>
-      <div class="range-times"><label>开始时间<input v-model="times.start" type="time" step="1" aria-label="开始时间" /></label><label>结束时间<input v-model="times.end" type="time" step="1" aria-label="结束时间" /></label></div>
-      <p v-if="validation" class="range-validation" role="alert">{{ validation }}</p>
-      <template #footer><el-button @click="clear">清空</el-button><el-button type="primary" @click="confirm">确定</el-button></template>
+      <div class="range-times"><label>{{ dateText('startTime') }}<input v-model="times.start" type="time" step="1" :aria-label="dateText('startTime')" /></label><label>{{ dateText('endTime') }}<input v-model="times.end" type="time" step="1" :aria-label="dateText('endTime')" /></label></div>
+      <p v-if="validation" class="range-validation" role="alert">{{ dateText(validation) }}</p>
+      <template #footer><el-button @click="clear">{{ dateText('clear') }}</el-button><el-button type="primary" @click="confirm">{{ dateText('confirm') }}</el-button></template>
     </el-dialog>
   </div>
 </template>

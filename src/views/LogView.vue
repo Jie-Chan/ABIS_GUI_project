@@ -4,7 +4,7 @@ import QueryPanel from '@/components/QueryPanel.vue'
 import RecordsFooter from '@/components/RecordsFooter.vue'
 import { useApplicantListStore } from '@/stores/applicants'
 import { useNavigationStore } from '@/stores/navigation'
-import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import QueryDateRange from '@/components/QueryDateRange.vue'
 import { useAppliedQuery } from '@/composables/useAppliedQuery'
@@ -15,23 +15,16 @@ import UiIcon from '@/components/UiIcon.vue'
 import RequestLogDrawer from '@/components/RequestLogDrawer.vue'
 import { requestDuration, formatLogTime, projectRequest, isRequestComplete } from '@/utils/log'
 import { consoleDisplayConfig } from '@/utils/consoleDisplay'
-import { t } from '@/locales'
-import {
-  downloadBlob,
-  timestampedName,
-  EXPORT_STARTED_MESSAGE,
-  EXPORT_FAILED_MESSAGE,
-} from '@/utils/csv'
+import { locale, t } from '@/locales'
+import { logLabel, logText } from '@/locales/logs.js'
+import { downloadBlob, timestampedName } from '@/utils/csv'
 import {
   LOG_APIS,
-  LOG_API_LABEL,
   LOG_FEATURES,
-  LOG_FEATURE_LABEL,
   normalizeLogFeature,
   LOG_RESULTS,
-  LOG_RESULT_LABEL,
   LOG_RESULT_TAG_TYPE,
-  PUBLICATION_LABEL, PUBLICATION_TYPE,
+  PUBLICATION_TYPE,
 } from '@/constants/log'
 
 const exporting = ref(false)
@@ -39,7 +32,8 @@ const now = ref(NaN)
 const detailVisible = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
-const detailError = ref('')
+const detailFailure = shallowRef(null)
+const detailError = computed(() => detailFailure.value ? detailFailure.value.message || t('errors.logs.detail') : '')
 let detailRequestId, detailRequest
 let clockTimer, refreshTimer
 let serverEpoch = NaN, receivedMonotonic = 0, clockRunning = false
@@ -55,6 +49,7 @@ const router = useRouter()
 const applicants = useApplicantListStore()
 const navigation = useNavigationStore()
 const logListConfig = consoleDisplayConfig.lists.logs
+const english = computed(() => locale.value === 'en-US')
 const canReturnToApplicant = computed(() => route.query.returnTo === 'applicants' && applicants.detailContext.restore && !!applicants.detailContext.userId)
 function routeUserId() {
   const value = Array.isArray(route.query.userId) ? route.query.userId[0] : route.query.userId
@@ -92,7 +87,9 @@ const { query, appliedQuery, timeRange, rows, total, metadata, loading, refreshi
     ])
     return { ...page, detailRequestId: requestId, detailItem: selected?.items[0] }
   },
-  project: projectRequest, failureMessage: '查询调用日志失败', refreshFailureMessage: '日志数据暂未更新',
+  project: projectRequest,
+  failureMessage: () => t('errors.logs.query'),
+  refreshFailureMessage: () => t('errors.logs.stale'),
 })
 if (initialQuery.startTime || initialQuery.endTime) timeRange.value = [initialQuery.startTime, initialQuery.endTime]
 const { tableRef, tableMaxHeight } = useRecordsTable(rows, { resetScroll: () => !refreshing.value })
@@ -102,8 +99,8 @@ watch(metadata, page => {
   receivedMonotonic = performance.now()
   now.value = serverEpoch
   clockRunning = Number.isFinite(serverEpoch) && !document.hidden && navigator.onLine !== false && !calibrationPending
-  if (!Number.isFinite(serverEpoch) && hasUnfinished.value) error.value = '日志数据暂未更新：缺少有效的服务端时间'
-  else if (navigator.onLine === false) error.value = '日志数据暂未更新：网络连接已断开'
+  if (!Number.isFinite(serverEpoch) && hasUnfinished.value) error.value = t('errors.logs.serverTime')
+  else if (navigator.onLine === false) error.value = t('errors.logs.offline')
   if (useMock && detailVisible.value && detail.value) {
     const selected = page.detailRequestId === detail.value.requestId ? page.detailItem : null
     const updated = selected || rows.value.find(row => row.requestId === detail.value.requestId)
@@ -146,19 +143,23 @@ function visibilityChanged() {
 function connectionLost() {
   pauseClock()
   calibrationPending = true
-  error.value = '日志数据暂未更新：网络连接已断开'
+  error.value = t('errors.logs.offline')
 }
 watch([loading, refreshing], ([foreground, background]) => {
   if (!foreground && !background && calibrationPending) refreshLive(true)
 })
 const moreFilters = ref(false)
-const publicationStatusLabel = '发布状态'
+const publicationStatusLabel = computed(() => logText('columns.publication'))
 const compactMedia = window.matchMedia('(min-width:768px) and (max-width:1199px)')
 const narrowMedia = window.matchMedia('(max-width:767px)')
 const compactDesktop = ref(compactMedia.matches)
 const narrowTable = ref(narrowMedia.matches)
 const updateCompact = () => { compactDesktop.value = compactMedia.matches; narrowTable.value = narrowMedia.matches }
 const additionalCount = computed(() => (compactDesktop.value ? ['api', 'feature'] : ['api', 'feature', 'result', ...(useMock ? ['publication'] : [])]).filter(key => appliedQuery.value?.[key]).length)
+const moreFiltersLabel = computed(() => {
+  const label = logText(moreFilters.value ? 'filters.collapse' : 'filters.expand')
+  return additionalCount.value ? logText('filters.withCount', { label, count: additionalCount.value }) : label
+})
 async function resetQuery() {
   moreFilters.value = false
   const defaults = emptyQuery()
@@ -184,15 +185,15 @@ watch(appliedQuery, async snapshot => {
 })
 const columns = computed(() => {
   const all = {
-    requestId: { label: '请求 ID', minWidth: 152 },
-    userId: { label: '申请人 ID', minWidth: 104 },
-    feature: { label: t('logs.columns.modality'), width: 80, overflowTooltip: true },
-    api: { label: t('logs.columns.apiType'), width: 96 },
-    receivedAt: { label: '接收时间', width: 176, overflowTooltip: true },
-    sourceIp: { label: '请求来源 IP', width: 144 },
-    result: { label: '执行状态', width: 96 },
-    publication: { label: publicationStatusLabel, width: 108 },
-    duration: { label: '请求耗时', width: 128, overflowTooltip: true },
+    requestId: { label: logText('columns.requestId'), minWidth: 152 },
+    userId: { label: logText('columns.userId'), minWidth: 104 },
+    feature: { label: logText('columns.modality'), width: english.value ? 100 : 80, overflowTooltip: true },
+    api: { label: logText('columns.apiType'), width: english.value ? 144 : 96 },
+    receivedAt: { label: logText('columns.receivedAt'), width: 176, overflowTooltip: true },
+    sourceIp: { label: logText('columns.sourceIp'), width: 144 },
+    result: { label: logText('columns.result'), width: english.value ? 132 : 96 },
+    publication: { label: publicationStatusLabel.value, width: english.value ? 142 : 108 },
+    duration: { label: logText('columns.duration'), width: 128, overflowTooltip: true },
   }
   const order = narrowTable.value
     ? ['requestId', 'result', 'publication', 'receivedAt', 'userId', 'feature', 'api', 'sourceIp', 'duration']
@@ -203,9 +204,8 @@ const columns = computed(() => {
 })
 
 const resultTagType = LOG_RESULT_TAG_TYPE
-const resultLabel = LOG_RESULT_LABEL
-const modalityLabel = modality => LOG_FEATURE_LABEL[normalizeLogFeature(modality)] || modality || '—'
-const apiTypeLabel = api => LOG_API_LABEL[api] || api || '—'
+const modalityLabel = modality => logLabel('modalities', normalizeLogFeature(modality), modality || '—')
+const apiTypeLabel = api => logLabel('apiTypes', api)
 
 async function loadDetail(background = false) {
   if (background && detailRequest) return
@@ -213,14 +213,14 @@ async function loadDetail(background = false) {
   const request = new AbortController()
   detailRequest = request
   detailLoading.value = !background
-  if (!background) detailError.value = ''
+  if (!background) detailFailure.value = null
   try {
     const record = await api.getLog(detailRequestId, { signal: request.signal })
     if (request.signal.aborted) return
     detail.value = record
-    detailError.value = ''
+    detailFailure.value = null
   } catch (e) {
-    if (!request.signal.aborted) detailError.value = e.message || '读取请求详情失败，请重试'
+    if (!request.signal.aborted) detailFailure.value = e
   } finally {
     if (detailRequest === request) {
       detailRequest = null
@@ -243,9 +243,9 @@ async function handleExport() {
   try {
     const blob = await api.exportLogs({ ...appliedQuery.value })
     downloadBlob(blob, timestampedName('abis_api_logs'))
-    ElMessage.success(EXPORT_STARTED_MESSAGE)
+    ElMessage.success(t('common.exportStarted'))
   } catch (e) {
-    ElMessage.error(e.message || EXPORT_FAILED_MESSAGE)
+    ElMessage.error(e.message || t('common.exportFailed'))
   } finally {
     exporting.value = false
   }
@@ -296,7 +296,7 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
   <div class="records-page logs-page">
     <el-card>
       <QueryPanel>
-      <el-button v-if="canReturnToApplicant" class="return-applicant" link type="primary" @click="router.push({ name: 'applicants' })">返回申请人详情</el-button>
+      <el-button v-if="canReturnToApplicant" class="return-applicant" link type="primary" @click="router.push({ name: 'applicants' })">{{ logText('list.returnToApplicant') }}</el-button>
       <el-alert
         v-if="error"
         :title="error"
@@ -305,53 +305,53 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
         style="margin-bottom: 12px"
       />
 
-      <div v-if="query.requestIds.length" class="log-scope"><span>当前显示本次入库变更关联的请求</span><el-button link type="primary" @click="query.requestIds = []; search()">查看该申请人全部日志</el-button></div>
-      <el-form :inline="true" class="logs-filters query-filters" @submit.prevent="search">
+      <div v-if="query.requestIds.length" class="log-scope"><span>{{ logText('list.relatedRequests') }}</span><el-button link type="primary" @click="query.requestIds = []; search()">{{ logText('list.allApplicantRequests') }}</el-button></div>
+      <el-form :inline="true" class="logs-filters query-filters" :class="{ 'is-english': english }" @submit.prevent="search">
         <div class="filter-row filter-row--primary">
-        <el-form-item label="请求 ID" class="log-request-filter">
-          <el-input v-model.trim="query.requestId" clearable placeholder="输入完整业务请求 ID" @keyup.enter="search" />
+        <el-form-item :label="logText('columns.requestId')" class="log-request-filter">
+          <el-input v-model.trim="query.requestId" clearable :placeholder="logText('filters.requestPlaceholder')" @keyup.enter="search" />
         </el-form-item>
-        <el-form-item label="申请人 ID" class="log-user-filter">
-          <el-input v-model.trim="query.userId" clearable placeholder="输入完整申请人 ID" @keyup.enter="search">
+        <el-form-item :label="logText('columns.userId')" class="log-user-filter">
+          <el-input v-model.trim="query.userId" clearable :placeholder="logText('filters.applicantPlaceholder')" @keyup.enter="search">
             <template #prefix><UiIcon name="search" :size="16" /></template>
           </el-input>
         </el-form-item>
-        <el-form-item label="时间范围" class="log-time-filter">
+        <el-form-item :label="logText('filters.timeRange')" class="log-time-filter">
           <QueryDateRange v-model="timeRange" />
         </el-form-item>
 
         </div>
-        <el-button class="more-filters" link type="primary" :aria-expanded="moreFilters" @click="moreFilters = !moreFilters">{{ moreFilters ? '收起筛选' : '更多筛选' }}{{ additionalCount ? `（${additionalCount}）` : '' }}</el-button>
+        <el-button class="more-filters" link type="primary" :aria-expanded="moreFilters" @click="moreFilters = !moreFilters">{{ moreFiltersLabel }}</el-button>
         <div class="filter-row filter-row--secondary" :class="{ 'is-expanded': moreFilters }">
-        <el-form-item :label="t('logs.columns.apiType')" class="log-api-filter">
-          <el-select v-model="query.api" clearable placeholder="全部" style="width: 240px">
-            <el-option v-for="a in LOG_APIS" :key="a.key" :label="a.label" :value="a.key" />
+        <el-form-item :label="logText('columns.apiType')" class="log-api-filter">
+          <el-select v-model="query.api" clearable :placeholder="t('common.all')" style="width: 240px">
+            <el-option v-for="a in LOG_APIS" :key="a.key" :label="apiTypeLabel(a.key)" :value="a.key" />
           </el-select>
         </el-form-item>
-        <el-form-item label="生物模态" class="log-feature-filter">
-          <el-select v-model="query.feature" clearable placeholder="全部" style="width: 120px">
-            <el-option v-for="f in LOG_FEATURES" :key="f.key" :label="f.label" :value="f.key" />
+        <el-form-item :label="logText('filters.modality')" class="log-feature-filter">
+          <el-select v-model="query.feature" clearable :placeholder="t('common.all')" style="width: 120px">
+            <el-option v-for="f in LOG_FEATURES" :key="f.key" :label="modalityLabel(f.key)" :value="f.key" />
           </el-select>
         </el-form-item>
-        <el-form-item label="执行状态" class="log-result-filter">
-          <el-select v-model="query.result" clearable placeholder="全部" style="width: 120px">
-            <el-option v-for="r in LOG_RESULTS" :key="r.key" :label="r.label" :value="r.key" />
+        <el-form-item :label="logText('columns.result')" class="log-result-filter">
+          <el-select v-model="query.result" clearable :placeholder="t('common.all')" style="width: 120px">
+            <el-option v-for="r in LOG_RESULTS" :key="r.key" :label="logLabel('results', r.key)" :value="r.key" />
           </el-select>
         </el-form-item>
         <el-form-item :label="publicationStatusLabel" class="log-publication-filter">
-          <el-select v-model="query.publication" :aria-label="publicationStatusLabel" :disabled="!useMock" clearable :placeholder="useMock ? '全部' : '不可选'">
-            <el-option v-for="key in ['published', 'pending', 'none']" :key="key" :value="key" :label="PUBLICATION_LABEL[key]" />
+          <el-select v-model="query.publication" :aria-label="publicationStatusLabel" :disabled="!useMock" clearable :placeholder="useMock ? t('common.all') : logText('filters.disabled')">
+            <el-option v-for="key in ['published', 'pending', 'none']" :key="key" :value="key" :label="logLabel('publications', key)" />
           </el-select>
         </el-form-item>
         </div>
         <el-form-item class="log-actions">
-          <el-button type="primary" @click="search"><UiIcon name="search" :size="16" />查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <el-button type="primary" @click="search"><UiIcon name="search" :size="16" />{{ t('common.search') }}</el-button>
+          <el-button @click="resetQuery">{{ t('common.reset') }}</el-button>
         </el-form-item>
       </el-form>
       </QueryPanel>
 
-      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="id" class="records-table request-table" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配记录'" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'receivedAt', order: initialQuery.sortOrder }" @sort-change="changeSort" @row-click="openDetail">
+      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="id" class="records-table request-table" v-loading="loading" :empty-text="logText(error ? 'list.searchFailed' : 'list.empty')" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'receivedAt', order: initialQuery.sortOrder }" @sort-change="changeSort" @row-click="openDetail">
         <el-table-column v-for="column in columns" :key="column.key" :prop="column.key" :label="column.label" :min-width="column.minWidth" :width="column.width" :show-overflow-tooltip="column.overflowTooltip" :sortable="column.key === 'receivedAt' ? 'custom' : false" :sort-orders="['descending', 'ascending']">
           <template #default="{ row }">
             <el-tooltip v-if="['requestId', 'userId', 'sourceIp'].includes(column.key)" :content="row[column.key] || '—'" :disabled="!row[column.key]" :trigger="['hover', 'focus']">
@@ -360,12 +360,12 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
             <template v-else-if="column.key === 'feature'">{{ modalityLabel(row.modality ?? row.feature) }}</template>
             <el-tooltip v-else-if="column.key === 'api'" :content="apiTypeLabel(row.api)" :trigger="['hover', 'focus']"><span class="log-operation" tabindex="0">{{ apiTypeLabel(row.api) }}</span></el-tooltip>
             <template v-else-if="column.key === 'receivedAt'">{{ formatLogTime(row.receivedAt) }}</template>
-            <el-tag v-else-if="column.key === 'result'" :type="resultTagType[row.result]">{{ resultLabel[row.result] }}</el-tag>
-            <template v-else-if="column.key === 'publication'"><el-tag v-if="row.mode !== 'sync'" :type="PUBLICATION_TYPE[row.publication] || 'info'">{{ PUBLICATION_LABEL[row.publication] || '—' }}</el-tag><span v-else>-</span></template>
+            <el-tag v-else-if="column.key === 'result'" :type="resultTagType[row.result]">{{ logLabel('results', row.result, logText('results.unknown')) }}</el-tag>
+            <template v-else-if="column.key === 'publication'"><el-tag v-if="row.mode !== 'sync'" :type="PUBLICATION_TYPE[row.publication] || 'info'">{{ logLabel('publications', row.publication, '—') }}</el-tag><span v-else>-</span></template>
             <template v-else-if="column.key === 'duration'"><span class="duration-value">{{ requestDuration(row, now).text }}</span></template>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="88" fixed="right" align="center">
+        <el-table-column :label="logText('columns.actions')" :width="english ? 108 : 88" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click.stop="openDetail(row)">{{ t('common.detail') }}</el-button>
           </template>
@@ -379,7 +379,7 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
         @update:current-page="changePage"
         @update:page-size="changePageSize"
       >
-        <el-tooltip content="导出当前查询的全部日志字段"><el-button :loading="exporting" :disabled="!appliedQuery" @click="handleExport"><UiIcon name="download" :size="16" />导出 CSV</el-button></el-tooltip>
+        <el-tooltip :content="logText('list.exportTip')"><el-button :loading="exporting" :disabled="!appliedQuery" @click="handleExport"><UiIcon name="download" :size="16" />{{ t('common.exportCsv') }}</el-button></el-tooltip>
       </RecordsFooter>
 
     </el-card>
@@ -437,5 +437,6 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
  .filter-row--secondary.is-expanded .log-api-filter { grid-column: 1; grid-row: 6; }
  .filter-row--secondary.is-expanded .log-feature-filter { grid-column: 2; grid-row: 6; }
 }
+.logs-filters.is-english :deep(.el-form-item__label) { width: 116px; }
 .dash { margin: 0 8px; color: #8c99ac; }
 </style>

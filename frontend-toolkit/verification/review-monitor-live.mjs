@@ -22,6 +22,7 @@ const reads = [], errors = []
 let mode = 'ready', deferredGateway, deferredRange, deferredRetry, faceCpu
 let gatewayStatus = 'running'
 const renamedHost = '算法节点 01'
+const faceInstanceNames = ['人脸服务 01', '人脸服务东区 02', '人脸服务 03']
 const fixtureHosts = testHosts.map(host => ({
   ...host,
   displayName: host.hostId === 'algorithm-vm-1' ? { ...host.displayName, 'zh-CN': renamedHost } : host.displayName,
@@ -92,7 +93,7 @@ function supplyHealth(route) {
   const items = mode === 'no-services' ? [] : [
     { serviceId: 'face', instances: [
       instance('app-1', 'normal'),
-      instance('algorithm-vm-1', mode === 'trend-failure' ? 'normal' : 'abnormal'),
+      { ...instance('algorithm-vm-1', mode === 'trend-failure' ? 'normal' : 'abnormal'), instanceDisplayName: { 'zh-CN': faceInstanceNames[1] } },
       instance('algorithm-vm-2', 'unknown'),
     ] },
     { serviceId: 'abis-system', instances: [instance('app-1', 'normal')] },
@@ -109,6 +110,7 @@ function supplyHealth(route) {
     'app-1': id === 'face' ? appPoints : [point(60, 66, 999, 512, 2048), point(30, 99, 999, 512, 2048)],
     'algorithm-vm-1': algorithmPoints,
   }
+  if (mode === 'three-instance-samples') points['algorithm-vm-2'] = [point(74, 9, 700, 2, 3)]
   if (id === 'face' && faceCpu) {
     points['app-1'] = appPoints.map((sample, index) => ({ ...sample, cpuPercent: faceCpu[0][index] }))
     points['algorithm-vm-1'] = algorithmPoints.map((sample, index) => ({ ...sample, cpuPercent: faceCpu[1][index] }))
@@ -172,17 +174,16 @@ try {
   assert.deepEqual(await detail.getByRole('link').evaluateAll(links => links.map(l => l.getAttribute('href'))), [
     '/host-resources?hostId=app-1', '/host-resources?hostId=algorithm-vm-1', '/host-resources?hostId=algorithm-vm-2',
   ])
+  assert.deepEqual(await detail.locator('.instance-name').allTextContents(), faceInstanceNames)
   for (const host of fixtureHosts.filter(host => ['app-1', 'algorithm-vm-1'].includes(host.hostId))) {
     const row = detail.locator('[data-host-id="' + host.hostId + '"]')
-    assert.equal(await row.locator('.instance-name').innerText(), host.displayName['zh-CN'])
     assert.equal(await row.locator('.instance-ip').innerText(), host.ip)
     const link = await row.getByRole('link').boundingBox()
     const name = await row.locator('.instance-name').boundingBox()
     const ip = await row.locator('.instance-ip').boundingBox()
-    assert.equal(link.height, 60)
-    assert.equal(name.y - link.y, 10)
-    assert.equal(name.x, ip.x)
-    assert.equal(ip.y - name.y - name.height, 4)
+    assert.equal(link.height, 44)
+    assert.ok(ip.x > name.x + name.width)
+    assert.ok(ip.y < name.y + name.height && name.y < ip.y + ip.height)
     assert.equal(await row.locator('a, button').count(), 1)
     const action = row.locator('.instance-action')
     const statusBox = await row.locator('.instance-state').boundingBox()
@@ -250,6 +251,7 @@ try {
 
   assert.equal(await legend().count(), 3)
   for (const title of ['容器 CPU', '容器内存', '容器网络']) {
+    assert.deepEqual(await chart(title).locator('.metric-legend > span:not(.legend-unit)').allTextContents(), faceInstanceNames)
     const lines = chart(title).locator('g[data-series]')
     assert.deepEqual(await lines.evaluateAll(nodes => nodes.map(n => n.getAttribute('stroke'))), ['#275bd7', '#087e75', '#bf5b0a'])
     const first = lines.nth(0), second = lines.nth(1)
@@ -272,15 +274,24 @@ try {
   })
   assert.equal(plottedRate, appPoints.at(-1).netRxBps + appPoints.at(-1).netTxBps)
   await cpu.focus()
-  assert.deepEqual(await chart('容器 CPU').locator('.tooltip-reading strong').allTextContents(), ['0%'])
+  assert.deepEqual(await chart('容器 CPU').locator('.tooltip-reading strong').allTextContents(), ['0%', '13%', '—'])
+  const memory = chart('容器内存')
+  await memory.locator('.metric-trend').focus()
+  assert.deepEqual(await memory.locator('.tooltip-reading strong').allTextContents(), ['1 GiB', '1.66 GiB', '—'])
+  assert.ok(await memory.locator('.tooltip-reading').evaluateAll(rows => rows.every(row => {
+    const label = row.querySelector('span')
+    return label.offsetHeight <= row.querySelector('strong').offsetHeight && label.scrollWidth <= label.clientWidth
+  })))
   await network.focus()
-  assert.deepEqual(await chart('容器网络').locator('.tooltip-reading strong').allTextContents(), ['0 B/s', '7 B/s'])
+  assert.deepEqual(await chart('容器网络').locator('.tooltip-reading > span').allTextContents(),
+    faceInstanceNames.flatMap(name => [`${name} 接收`, `${name} 发送`]))
+  assert.deepEqual(await chart('容器网络').locator('.tooltip-reading strong').allTextContents(), ['0 B/s', '7 B/s', '10 B/s', '15 B/s', '—', '—'])
   await network.press('ArrowLeft')
   assert.equal(await chart('容器网络').locator('time').getAttribute('datetime'), algorithmPoints[2].collectedAt)
-  assert.deepEqual(await chart('容器网络').locator('.tooltip-reading strong').allTextContents(), ['10 B/s', '15 B/s'])
+  assert.deepEqual(await chart('容器网络').locator('.tooltip-reading strong').allTextContents(), ['0 B/s', '7 B/s', '10 B/s', '15 B/s', '—', '—'])
   await network.press('ArrowLeft')
-  assert.deepEqual(await chart('容器网络').locator('.tooltip-reading strong').allTextContents(), ['0 B/s', '0 B/s'])
-  pass('series preserve independent times, gaps, matching colors, and both network directions including explicit zero')
+  assert.deepEqual(await chart('容器网络').locator('.tooltip-reading strong').allTextContents(), ['—', '—', '0 B/s', '0 B/s', '—', '—'])
+  pass('series show service instance names, independent times, matching colors, and both network directions including explicit zero')
 
   await summaryButton(page, 'all').click()
   const gatewayRequest = page.waitForRequest(r => r.url().endsWith('?serviceId=gateway'))
@@ -306,7 +317,7 @@ try {
   assert.equal(await toggle('gateway').getAttribute('aria-pressed'), 'false')
   assert.equal(await toggle('face').getAttribute('aria-pressed'), 'true')
   await cpu.focus()
-  assert.deepEqual(await chart('容器 CPU').locator('.tooltip-reading strong').allTextContents(), ['0%'])
+  assert.deepEqual(await chart('容器 CPU').locator('.tooltip-reading strong').allTextContents(), ['0%', '13%', '—'])
   assert.deepEqual(reads.slice(-2), ['gateway', 'face'])
   pass('a delayed response from an earlier service selection cannot replace the current chart or instance details')
 
@@ -416,7 +427,7 @@ try {
   await openFace(low)
   assert.deepEqual(await cpuTicks(), ['0%', '0.05%', '0.10%', '0.15%'])
   await cpu.focus()
-  assert.deepEqual(await chart('容器 CPU').locator('.tooltip-reading strong').allTextContents(), ['0.1%'])
+  assert.deepEqual(await chart('容器 CPU').locator('.tooltip-reading strong').allTextContents(), ['0.1%', '0.09%', '—'])
   await pollCpu(smaller)
   assert.deepEqual(await cpuTicks(), ['0%', '0.05%', '0.10%', '0.15%'])
   await pollCpu(high)
@@ -575,8 +586,8 @@ try {
   const rowWidth = (await fullRowLink.boundingBox()).width
   await fullRowLink.click({ position: { x: Math.round(rowWidth / 2), y: 12 } })
   await page.waitForURL('**/host-resources?hostId=algorithm-vm-1')
-  assert.equal(await page.locator('#host-detail .monitor-detail-header h2').innerText(), renamedHost)
-  assert.equal(await page.locator('#host-detail .host-ip').innerText(), fixtureHosts.find(host => host.hostId === 'algorithm-vm-1').ip)
+  assert.equal(await page.locator('.host-layout-header h2').innerText(), renamedHost)
+  assert.equal(await page.locator('.host-layout-header .host-ip').innerText(), fixtureHosts.find(host => host.hostId === 'algorithm-vm-1').ip)
   await go('/monitor')
   pass('the Gateway displays a green normal status while running, and configured names and IPs match on both sides of a host link')
 
@@ -619,6 +630,49 @@ try {
   assert.deepEqual(errors, [])
   pass('the first configured service is selected when ABIS_System is absent, and ABIS_System is preferred with no errors')
 
+  await go('/applicants')
+  mode = 'three-instance-samples'
+  await go('/monitor')
+  const networkSvg = chart('容器网络').locator('svg')
+  const sample = networkSvg.locator('[data-series="instance-0"] circle').first()
+  await sample.scrollIntoViewIfNeeded()
+  const sampleBounds = await sample.boundingBox()
+  await page.mouse.move(sampleBounds.x + sampleBounds.width / 2, sampleBounds.y + sampleBounds.height / 2)
+  assert.deepEqual(await chart('容器网络').locator('.tooltip-reading strong').allTextContents(), ['0 B/s', '7 B/s', '10 B/s', '15 B/s', '2 B/s', '3 B/s'])
+  assert.equal(await networkSvg.locator('circle[r="3"]').count(), 3)
+  pass('one hover compares all three instances at their nearest samples and marks the actual times')
+
+  const instanceList = detail.locator('#service-instance-list')
+  const instanceSummary = detail.locator('.instance-summary')
+  const collapseInstances = button('收起实例')
+  const expandInstances = button('展开实例')
+  assert.equal(await collapseInstances.getAttribute('aria-expanded'), 'true')
+  const toggleBounds = await collapseInstances.boundingBox()
+  const beforeCollapse = reads.length
+  await collapseInstances.press('Enter')
+  await expandInstances.waitFor()
+  assert.equal(await expandInstances.getAttribute('aria-expanded'), 'false')
+  assert.deepEqual(await expandInstances.boundingBox(), toggleBounds)
+  assert.ok(await expandInstances.evaluate(node => document.activeElement === node))
+  assert.equal(await instanceList.isVisible(), false)
+  assert.equal(await instanceSummary.locator(':scope > span').first().innerText(), '3 个实例')
+  assert.deepEqual((await instanceSummary.locator('.state-count').allTextContents()).map(text => text.replace('·', '').trim()),
+    ['1 正常', '1 异常', '1 未知'])
+  assert.equal(reads.length, beforeCollapse)
+  const collapsedTop = (await chart('容器 CPU').boundingBox()).y
+  await toggle('gateway').click()
+  await chart('容器 CPU').locator('.metric-line').waitFor()
+  assert.equal(await instanceSummary.count(), 0)
+  assert.equal(await collapseInstances.count(), 0)
+  assert.equal(await instanceList.getByRole('link').count(), 1)
+  assert.equal((await chart('容器 CPU').boundingBox()).y, collapsedTop)
+  await toggle('face').click()
+  await expandInstances.waitFor()
+  await expandInstances.press('Enter')
+  assert.equal(await instanceList.getByRole('link').count(), 3)
+  assert.ok(await collapseInstances.evaluate(node => document.activeElement === node))
+  pass('the instance list collapses to one status row, aligns with a single-instance service, and remembers the choice when switching')
+
   mode = 'ready'
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'zh-CN' })
   mobile.setDefaultTimeout(10000)
@@ -653,6 +707,14 @@ try {
   assert.ok(await mobile.locator('.service-trends .metric-card').evaluateAll(cards => cards.length === 3
     && cards.every((card, i) => i === 0 || card.getBoundingClientRect().top >= cards[i - 1].getBoundingClientRect().bottom)))
   pass('touch highlighting persists while opening a service and switches or clears without removing rows')
+
+  await mobile.getByRole('button', { name: '收起实例', exact: true }).tap()
+  const mobileSummary = mobile.locator('.instance-summary')
+  await mobileSummary.waitFor()
+  assert.equal((await mobileSummary.boundingBox()).height, 44)
+  await mobile.getByRole('button', { name: '展开实例', exact: true }).tap()
+  assert.equal(await mobile.locator('#service-instance-list').getByRole('link').count(), 3)
+  pass('mobile can collapse and expand the instance list with a single-line summary')
 } finally {
   await browser.close()
 }

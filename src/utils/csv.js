@@ -1,10 +1,3 @@
-/**
- * 导出动作的两句用户反馈 —— 导出由本模块承载，各调用页面共用同一处文案。
- * 页面保留 `e.message ||` 兜底写法，只把兜底的那句字面量放在这里。
- */
-export const EXPORT_STARTED_MESSAGE = '导出已开始'
-export const EXPORT_FAILED_MESSAGE = '导出失败'
-
 /** 触发浏览器下载一个 Blob */
 export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob)

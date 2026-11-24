@@ -149,7 +149,7 @@ onBeforeUnmount(() => { ++listSequence; ++detailSequence })
       </el-table>
       <RecordsFooter :current-page="appliedQuery?.page || 1" :page-size="appliedQuery?.pageSize || initialPageSize" :total="total" @update:current-page="changePage" @update:page-size="changePageSize" />
     </el-card>
-    <ApplicantDetailDrawer v-model="drawerVisible" :detail="detail" :loading="detailLoading" :error="detailError" :format-time="displayTime" :image-preview="displayConfig?.imagePreview" @closed="closeDetail" @retry="openDetail(selectedUserId)" @change-log="viewChangeLogs" @opened="restoreDetailPosition" @changes-loaded="restoreDetailPosition" v-model:active-tab="listStore.detailContext.tab" />
+    <ApplicantDetailDrawer v-model="drawerVisible" :detail="detail" :loading="detailLoading" :error="detailError" :format-time="displayTime" :image-preview="displayConfig?.imagePreview" @closed="closeDetail" @retry="openDetail(selectedUserId)" @change-log="viewChangeLogs" @opened="restoreDetailPosition" v-model:active-tab="listStore.detailContext.tab" />
   </div>
 </template>
 <style scoped>

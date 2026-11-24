@@ -1,0 +1,68 @@
+{
+  "network": "Could not connect to the management service. Check your network and try again.",
+  "timeout": "The request timed out. Try again in a moment.",
+  "http": "Request failed (HTTP {status}).",
+  "operationFailed": "The operation failed. Try again in a moment.",
+  "staleData": "Data is out of date.",
+  "refreshDetail": "{summary} {reason}",
+  "logs": {
+    "query": "Could not load request logs.",
+    "stale": "Log data is out of date.",
+    "serverTime": "Log data is out of date. Server time is unavailable.",
+    "offline": "Log data is out of date. The network is offline.",
+    "detail": "Could not load request details. Try again."
+  },
+  "thresholds": {
+    "load": "Could not load thresholds. Refresh and try again. {reason}",
+    "save": "Could not save thresholds."
+  },
+  "keys": {
+    "INVALID_CREDENTIALS": "Invalid username or password.",
+    "UNAUTHENTICATED": "Your session has expired. Please sign in again.",
+    "FORBIDDEN": "You do not have permission to perform this action.",
+    "NOT_FOUND": "The requested record was not found.",
+    "VALIDATION_ERROR": "Check the request parameters and try again.",
+    "CONFLICT": "This action conflicts with the current data. Refresh and try again.",
+    "TOO_MANY_REQUESTS": "Too many requests. Try again in a moment.",
+    "INTERNAL_ERROR": "The service could not process the request. Try again in a moment.",
+    "THRESHOLD_READBACK_FAILED": "The settings were saved, but their current values could not be confirmed. Refresh the page before submitting again."
+  },
+  "operations": {
+    "login": {
+      "UNAUTHENTICATED": "Invalid username or password.",
+      "FORBIDDEN": "This account cannot sign in. Contact your administrator."
+    },
+    "changePassword": { "INVALID_CREDENTIALS": "The current password is incorrect." },
+    "account": { "NOT_FOUND": "The account was not found." },
+    "applicant": { "NOT_FOUND": "The applicant record was not found." },
+    "image": { "NOT_FOUND": "The enrollment image was not found." },
+    "log": { "NOT_FOUND": "The request log was not found." },
+    "comparison": { "NOT_FOUND": "Comparison images for this request were not found." },
+    "logExport": { "INTERNAL_ERROR": "Could not export request logs. Try again in a moment." },
+    "auditExport": { "INTERNAL_ERROR": "Could not export audit records. Try again in a moment." },
+    "monitorHealth": { "INTERNAL_ERROR": "Could not load service status." },
+    "hostResources": { "INTERNAL_ERROR": "Could not load host resources." }
+  },
+  "response": {
+    "businessCode": "The management API response is missing a valid code.",
+    "businessData": "The management API response is missing a valid data object.",
+    "operationUnconfirmed": "The service did not confirm the operation.",
+    "list": "The list response contains invalid items or total fields.",
+    "account": "The authentication response is missing a valid account or role.",
+    "token": "The sign-in response is missing a token.",
+    "accountDeletion": "The service did not confirm account deletion.",
+    "applicantId": "The response does not match the selected applicant.",
+    "applicantChanges": "The applicant response contains invalid enrollment changes.",
+    "changeApplicantId": "The enrollment changes do not match the selected applicant.",
+    "logMissingId": "The log record is missing a request ID.",
+    "logId": "The log response does not match the selected request.",
+    "comparisonId": "The comparison images do not match the selected request.",
+    "comparisonModality": "The comparison response is missing a valid modality.",
+    "comparisonCandidates": "The comparison response contains invalid candidate results.",
+    "exportFile": "The export response did not contain a valid file.",
+    "exportJson": "The export endpoint returned JSON instead of a file.",
+    "exportHtml": "The export endpoint returned a web page. Check the management API address.",
+    "hostDirectory": "Could not load the host directory."
+  },
+  "unavailable": "This feature is unavailable in integration mode."
+}

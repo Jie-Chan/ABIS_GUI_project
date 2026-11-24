@@ -8,7 +8,8 @@ const directory = await mkdtemp(join(tmpdir(), 'abis-beszel-'))
 const file = join(directory, 'beszel.json')
 const app = { hostId: 'app-1', systemId: 'system000000001', displayName: { 'zh-CN': '应用服务器 01', 'en-US': 'Application Server 01' }, ip: '192.0.2.1',
   services: { 'abis-system': 'system', gateway: 'gateway', face: 'face', fingerprint: 'finger' } }
-const vm = { hostId: 'vm-east', systemId: 'system000000002', displayName: { 'zh-CN': '测试节点 02' }, ip: '192.0.2.2', group: 'algorithm', services: { face: 'face-east' } }
+const vm = { hostId: 'vm-east', systemId: 'system000000002', displayName: { 'zh-CN': '测试节点 02' }, ip: '192.0.2.2', group: 'algorithm',
+  services: { face: 'face-east' }, serviceDisplayNames: { face: { 'zh-CN': '人脸服务东区 ', 'en-US': 'Face Service East' } } }
 const placeholder = { hostId: 'app-2', displayName: { 'zh-CN': '应用服务器 02' }, systemId: null }
 const hub = { baseUrl: 'http://beszel.test', usernameEnv: 'BESZEL_USER', passwordEnv: 'BESZEL_PASSWORD', tokenEnv: 'BESZEL_TOKEN' }
 const token = 'fixture-only'
@@ -60,8 +61,8 @@ globalThis.fetch = async input => {
     if (failedHistory && system === vm.systemId) return new Response('', { status: 503 })
     const items = system === app.systemId ? [
       { created: at(30_000), stats: [{ n: 'face-extra', c: 500, m: 2000 }, { n: 'face', c: 0, m: 1600, b: [10, 0] }, { n: 'gateway', c: 1, m: 17 }] },
-      { created: at(90_000), stats: [{ n: 'face', c: 1.3, m: 1500, b: [0, 50] }] },
-      { created: at(150_000), stats: [{ n: 'face-extra', c: 50, m: 99 }] },
+      { created: at(90_000), stats: [{ n: 'face', c: 1.3, m: 1500, b: [0, 50] }, { n: 'gateway', c: 1, m: 17, ns: 1.5, nr: 0.5 }] },
+      { created: at(150_000), stats: [{ n: 'face-extra', c: 50, m: 99 }, { n: 'gateway', c: 1, m: 17, b: [0, 12], ns: 1, nr: 1 }] },
       { created: at(3_700_000), stats: [{ n: 'face', c: 40, m: 15 }] },
       { created: at(-60_000), stats: [{ n: 'face', c: 120, m: 15 }] },
     ] : [{ created: at(55_000), stats: [{ n: 'face-east', c: 12, m: 780, b: [7, 9] }] }]
@@ -120,6 +121,9 @@ try {
   assert.deepEqual(faceInstances.map(i => [i.hostId, i.status, i.displayName['zh-CN']]), [
     [vm.hostId, 'abnormal', '测试节点 02'], [app.hostId, 'normal', '重命名的应用服务器'],
   ])
+  assert.deepEqual(faceInstances.map(i => i.instanceDisplayName), [
+    { 'zh-CN': '人脸服务东区', 'en-US': 'Face Service East' }, undefined,
+  ])
   assert.deepEqual(face.trend.history, [
     { hostId: vm.hostId, points: [{ collectedAt: at(55_000), cpuPercent: 12, memoryUsedMiB: 780, netRxBps: 9, netTxBps: 7 }] },
     { hostId: app.hostId, points: [
@@ -137,6 +141,14 @@ try {
   assert.equal(face.items.find(item => item.serviceId === 'minio').instances[0].ip, undefined)
   assert.equal(renamed.hosts[0].group, 'algorithm')
   pass('two configured hosts keep their order, exact names, source timestamps, explicit zeros, and network directions')
+
+  const { body: gatewayHistory } = await request(health + '?serviceId=gateway')
+  assert.deepEqual(gatewayHistory.trend.history[0].points.map(({ collectedAt, netRxBps, netTxBps }) => [collectedAt, netRxBps, netTxBps]), [
+    [at(150_000), 12, 0],
+    [at(90_000), 512 * 1024, 1536 * 1024],
+    [at(30_000), 0, 0],
+  ])
+  pass('container samples use byte rates, legacy MiB/s, or the Hub zero fallback without filling absent samples')
 
   failedHostHistory = true
   const { status: hostStatus, body: hostResources } = await request('/abis-admin/monitor/hosts?range=12h')

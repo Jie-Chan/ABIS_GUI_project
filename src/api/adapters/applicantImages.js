@@ -3,7 +3,7 @@ import { FINGER_POSITIONS } from '@/constants/applicant'
 const THUMBNAIL_MIME = { face: 'image/jpeg', finger: 'image/bmp' }
 let biometricConfigRequest
 
-function loadBiometricConfig() {
+export function loadBiometricConfig() {
   if (!biometricConfigRequest) {
     biometricConfigRequest = fetch(`${import.meta.env.BASE_URL}config/biometric-types.json`, { cache: 'no-cache' })
       .then(async response => {
@@ -76,7 +76,7 @@ function nfiq2Score(quality) {
   return nfiq2 ? numericScore(quality[nfiq2]) : null
 }
 
-function readThumbnail(image, feature) {
+export function readThumbnail(image, feature) {
   const thumbnail = typeof image.bioImage === 'string' ? image.bioImage.trim() : ''
   if (thumbnail) {
     return { imageUrl: thumbnail.startsWith('data:image/') ? thumbnail : `data:${THUMBNAIL_MIME[feature]};base64,${thumbnail}` }

@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "timeRange": "Time range",
+    "time": "Time",
+    "operator": "Operator",
+    "role": "Role",
+    "action": "Action",
+    "target": "Target",
+    "result": "Result",
+    "sourceIp": "Source IP",
+    "sessionId": "Session ID",
+    "operations": "Actions",
+    "beforeValue": "Previous value",
+    "afterValue": "New value",
+    "failureCategory": "Failure category"
+  },
+  "operatorPlaceholder": "Enter exact username",
+  "detailTitle": "Audit details",
+  "queryFailed": "Could not load audit records",
+  "retryQuery": "Query failed. Please try again.",
+  "noRecords": "No matching records",
+  "notRecorded": "Not recorded",
+  "roles": { "admin": "Admin", "operator": "Operator" },
+  "results": { "success": "Success", "fail": "Failure" },
+  "actions": {
+    "login": "Log in",
+    "logout": "Log out",
+    "change password": "Change password",
+    "update matching threshold": "Update matching threshold",
+    "create user": "Create account",
+    "update user": "Edit account",
+    "Enable user": "Enable account",
+    "Disable user": "Disable account",
+    "reset password": "Reset password",
+    "delete user": "Delete account"
+  },
+  "failureCategories": {
+    "account_unavailable": "Account unavailable",
+    "invalid_credentials": "Invalid credentials"
+  }
+}

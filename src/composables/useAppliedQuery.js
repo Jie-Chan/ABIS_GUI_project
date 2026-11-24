@@ -1,7 +1,8 @@
-import { ref, onBeforeUnmount } from 'vue'
+import { computed, ref, shallowRef, onBeforeUnmount, toValue } from 'vue'
+import { t } from '@/locales'
 
 // 输入中的条件与已展示结果分开。只有成功返回的最新请求才能替换结果及导出条件。
-export function useAppliedQuery({ initialQuery, fetchPage, project = value => value, failureMessage, refreshFailureMessage = '数据暂未更新' }) {
+export function useAppliedQuery({ initialQuery, fetchPage, project = value => value, failureMessage, refreshFailureMessage = () => t('errors.staleData') }) {
   const query = ref({ ...initialQuery })
   const appliedQuery = ref(null)
   const timeRange = ref([])
@@ -10,7 +11,19 @@ export function useAppliedQuery({ initialQuery, fetchPage, project = value => va
   const metadata = ref({})
   const loading = ref(false)
   const refreshing = ref(false)
-  const error = ref('')
+  // 保存错误对象，切换显示语言时可以重新读取提示。
+  const errorState = shallowRef('')
+  const error = computed({
+    get() {
+      const failure = errorState.value
+      if (!failure || typeof failure === 'string') return failure || ''
+      const message = failure.cause?.message
+      if (!failure.background) return message || toValue(failureMessage)
+      const summary = toValue(refreshFailureMessage)
+      return message ? t('errors.refreshDetail', { summary, reason: message }) : summary
+    },
+    set(message) { errorState.value = message },
+  })
   let sequence = 0
   onBeforeUnmount(() => { sequence++ })
 
@@ -40,7 +53,7 @@ export function useAppliedQuery({ initialQuery, fetchPage, project = value => va
       }
       return result
     } catch (e) {
-      if (id === sequence) error.value = background ? `${refreshFailureMessage}${e.message ? `：${e.message}` : ''}` : e.message || failureMessage
+      if (id === sequence) errorState.value = { cause: e, background }
     } finally {
       if (id === sequence) {
         loading.value = false

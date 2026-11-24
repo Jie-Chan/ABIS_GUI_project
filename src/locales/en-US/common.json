@@ -1,0 +1,33 @@
+{
+  "search": "Search",
+  "reset": "Reset",
+  "retry": "Retry",
+  "close": "Close",
+  "queryFilters": "Search filters",
+  "detail": "View details",
+  "closeImage": "Close image",
+  "all": "All",
+  "language": "Language",
+  "exportCsv": "Export CSV",
+  "exportStarted": "Export started",
+  "exportFailed": "Export failed",
+  "pagination": {
+    "label": "Table actions and pagination",
+    "pageSize": "Rows per page",
+    "rowsPerPage": "{size} / page"
+  },
+  "dateRange": {
+    "select": "Select time range",
+    "startTime": "Start time",
+    "endTime": "End time",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "selectDate": "Select date",
+    "separator": "to",
+    "clear": "Clear",
+    "confirm": "Apply",
+    "incomplete": "Select both dates and times",
+    "invalidOrder": "End time must be at or after the start time",
+    "shortcuts": { "lastHour": "Last hour", "today": "Today", "last7Days": "Last 7 days" }
+  }
+}

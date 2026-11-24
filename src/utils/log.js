@@ -1,4 +1,5 @@
 import { LOG_API_LABEL, LOG_FEATURE_LABEL, normalizeLogFeature } from '@/constants/log'
+import logMessages from '@/locales/zh-CN/logs.json' with { type: 'json' }
 
 /** 日志时间采用带时区的 ISO 时间；缺失、无效或倒序均不猜测耗时。 */
 export function durationMs(start, end) {
@@ -27,7 +28,8 @@ export function requestDuration(record, now = Date.now()) {
   const confirmed = Number.isFinite(record.confirmedDurationMs) && record.confirmedDurationMs >= 0 ? record.confirmedDurationMs : null
   const elapsed = Number.isFinite(now) && record.receivedAt ? now - Date.parse(record.receivedAt) : null
   const value = complete ? confirmed ?? durationMs(record.receivedAt, final) : Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null
-  return { value, label: complete ? '总耗时' : '已用时', text: formatDuration(value) }
+  const label = complete ? logMessages.duration.exportTotal : logMessages.duration.elapsed
+  return { value, label, text: formatDuration(value) }
 }
 
 export function sortEvents(events = []) {

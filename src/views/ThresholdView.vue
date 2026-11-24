@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { buildConfirmationMessage } from '@/utils/confirmation'
+import { t } from '@/locales'
 import {
   THRESHOLD_MIN,
   THRESHOLD_MAX,
@@ -101,7 +102,7 @@ async function load() {
     recoveryRequired.value = false
     error.value = ''
   } catch (e) {
-    error.value = `读取失败，请刷新页面重试。${e.message || ''}`
+    error.value = t('errors.thresholds.load', { reason: e.message || '' }).trim()
   } finally {
     loading.value = false
   }
@@ -137,9 +138,9 @@ async function saveThresholds(values) {
   } catch (e) {
     if (e.code === 'THRESHOLD_READBACK_FAILED') {
       recoveryRequired.value = true
-      error.value = '配置已保存，但暂时无法确认当前值，请刷新页面确认。确认前请勿重复提交。'
+      error.value = t('errors.keys.THRESHOLD_READBACK_FAILED')
     } else {
-      ElMessage.error(e.message || '保存失败')
+      ElMessage.error(e.message || t('errors.thresholds.save'))
     }
   } finally {
     saving.value = false

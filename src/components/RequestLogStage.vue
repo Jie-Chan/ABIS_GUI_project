@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import UiIcon from '@/components/UiIcon.vue'
-import { STAGE_LABEL, STAGE_STATUS_LABEL, STAGE_STATUS_TYPE, EVENT_STATUS_LABEL } from '@/constants/log'
+import { STAGE_STATUS_TYPE } from '@/constants/log'
+import { logLabel, logText } from '@/locales/logs.js'
 import { durationMs, formatDuration, formatLogTime, formatEventTime, formatStageTimeRange, handlingSpan, isRequestComplete, processingSpans, requestDuration, sortEvents, stageTimeline } from '@/utils/log'
 
 const props = defineProps({ stage: { type: Object, required: true }, requestId: { type: String, required: true }, compact: Boolean, defaultExpanded: Boolean, expandFailure: Boolean, locked: Boolean, caller: {type:String,default:''}, focusedEvent: { type: Object, default: null }, requestSummary: { type: Object, default: null } })
@@ -26,13 +27,17 @@ const respondedAt = computed(() => responded.value[0]?.at ?? props.requestSummar
 const timeline = computed(() => stageTimeline(props.stage))
 const processing = computed(() => processingSpans(props.stage))
 const attention = computed(() => props.stage.applicable !== false && (props.stage.retryPending || ['FAILED', 'UNKNOWN'].includes(props.stage.status)))
-const statusLabel = computed(() => props.stage.applicable === false ? '不适用' : props.stage.retryPending ? '待重试' : STAGE_STATUS_LABEL[props.stage.status] || '结果未知')
+const statusLabel = computed(() => {
+  const key = props.stage.applicable === false ? 'notApplicable' : props.stage.retryPending ? 'retryPending' : props.stage.status
+  return logLabel('stageStatuses', key, logText('stageStatuses.UNKNOWN'))
+})
 const panelId = computed(() => `events-${props.stage.instanceId}`)
 function containsEvent(stage, id) { return stage.events?.some(event => event.id === id) || stage.children?.some(child => containsEvent(child, id)) }
 watch(() => props.focusedEvent, target => { if (target && containsEvent(props.stage, target.id)) expanded.value = true }, { immediate: true })
 function focused(...events) { return !!props.focusedEvent?.id && events.some(event => event?.id === props.focusedEvent.id) }
-function eventDescription(event) {
-  return /^本次动作已(?:开始|确认完成)[。.]?$/.test(event?.description || '') ? '' : event?.description
+function entryPayload(event) {
+  const payload = logText('events.payload', { userId: event.payload?.userId || '—', api: event.payload?.api || '—' })
+  return props.caller ? `${payload} · ${logText('events.caller', { caller: props.caller })}` : payload
 }
 </script>
 
@@ -40,7 +45,7 @@ function eventDescription(event) {
   <article class="request-stage" :data-stage="stage.key" :data-attempt="stage.attemptId" :class="{ 'needs-attention': attention, 'not-applicable': stage.applicable === false, 'compact-stage': compact }">
     <component :is="locked ? 'div' : 'button'" :type="locked ? undefined : 'button'" class="stage-toggle" :aria-expanded="expanded" :aria-controls="panelId" @click="!locked && (expanded = !expanded)">
       <span class="stage-heading">
-        <span class="stage-name">{{ STAGE_LABEL[stage.key] }}</span>
+        <span class="stage-name">{{ logLabel('stages', stage.key) }}</span>
         <el-tag class="stage-state" :type="stage.applicable === false ? 'info' : stage.retryPending ? 'warning' : STAGE_STATUS_TYPE[stage.status] || 'warning'">{{ statusLabel }}</el-tag>
         <span class="stage-duration">{{ duration }}</span><UiIcon class="stage-chevron" :class="{ expanded }" name="arrow" :size="16" />
       </span>
@@ -52,36 +57,36 @@ function eventDescription(event) {
           <li class="handling-received event-entry" data-handling-item="received">
             <time class="event-time" :datetime="receivedAt" :title="formatLogTime(receivedAt)">{{ formatEventTime(receivedAt) }}</time>
             <span class="event-node" aria-hidden="true" />
-            <div class="event-content"><h4>接收请求</h4>
+            <div class="event-content"><h4>{{ logText('events.received') }}</h4>
               <div v-for="event in received" :key="event.id" :data-event-id="event.id" :class="{ 'focused-event': focused(event) }">
-                <div class="event-heading"><el-tag size="small" :type="event.status === 'FAILED' ? 'danger' : 'success'">{{ EVENT_STATUS_LABEL[event.status] }}</el-tag></div>
-                <p class="entry-payload">申请人 ID：{{ event.payload?.userId || '—' }}；接口类型：{{ event.payload?.api || '—' }}<template v-if="caller">；调用方：{{ caller }}</template></p>
-                <p v-if="event.errorCode">错误码：<code>{{ event.errorCode }}</code></p><p v-if="eventDescription(event)">{{ eventDescription(event) }}</p>
-                <p v-if="event.observedAt" class="late-event">采集时间 {{ formatLogTime(event.observedAt) }}，排序与耗时仍使用事件发生时间。</p>
+                <div class="event-heading"><el-tag size="small" :type="event.status === 'FAILED' ? 'danger' : 'success'">{{ logLabel('eventStatuses', event.status) }}</el-tag></div>
+                <p class="entry-payload">{{ entryPayload(event) }}</p>
+                <p v-if="event.errorCode">{{ logText('events.errorCode') }} · <code>{{ event.errorCode }}</code></p><p v-if="event.description">{{ event.description }}</p>
+                <p v-if="event.observedAt" class="late-event">{{ logText('events.observedAt', { time: formatLogTime(event.observedAt) }) }}</p>
               </div>
-              <p v-if="!received.length && !receivedAt">暂无接收请求记录。</p>
+              <p v-if="!received.length && !receivedAt">{{ logText('events.missingReceived') }}</p>
             </div>
           </li>
           <li v-if="processing.length" class="event-entry" data-handling-item="processing">
             <time class="event-time" :datetime="processing[0]?.start?.at" :title="formatLogTime(processing[0]?.start?.at)">{{ formatEventTime(processing[0]?.start?.at) }}</time>
             <span class="event-node" aria-hidden="true" />
-            <div class="event-content"><h4>业务处理</h4>
+            <div class="event-content"><h4>{{ logText('events.processing') }}</h4>
               <div v-for="execution in processing" :key="execution.executionId" class="processing-execution" :data-event-id="execution.end?.id || execution.start?.id" :data-event-start-id="execution.start?.id" :class="{ 'focused-event': focused(execution.start, execution.end) }">
-                <div class="event-heading"><strong v-if="processing.length > 1">{{ execution.executionId }}</strong><el-tag size="small" :type="execution.end?.status === 'FAILED' ? 'danger' : execution.end ? 'success' : 'primary'">{{ execution.end ? EVENT_STATUS_LABEL[execution.end.status] : '处理中' }}</el-tag></div>
-                <p>开始 {{ formatLogTime(execution.start?.at) }}</p><p>结束 {{ formatLogTime(execution.end?.at) }}</p>
-                <p v-if="execution.end?.errorCode || execution.start?.errorCode">错误码：<code>{{ execution.end?.errorCode || execution.start?.errorCode }}</code></p>
-                <p v-if="eventDescription(execution.end) || eventDescription(execution.start)">{{ eventDescription(execution.end) || eventDescription(execution.start) }}</p>
+                <div class="event-heading"><strong v-if="processing.length > 1">{{ execution.executionId }}</strong><el-tag size="small" :type="execution.end?.status === 'FAILED' ? 'danger' : execution.end ? 'success' : 'primary'">{{ execution.end ? logLabel('eventStatuses', execution.end.status) : logText('results.running') }}</el-tag></div>
+                <p>{{ logText('events.startedAt', { time: formatLogTime(execution.start?.at) }) }}</p><p>{{ logText('events.endedAt', { time: formatLogTime(execution.end?.at) }) }}</p>
+                <p v-if="execution.end?.errorCode || execution.start?.errorCode">{{ logText('events.errorCode') }} · <code>{{ execution.end?.errorCode || execution.start?.errorCode }}</code></p>
+                <p v-if="execution.end?.description || execution.start?.description">{{ execution.end?.description || execution.start?.description }}</p>
               </div>
             </div>
           </li>
           <li class="event-entry" data-handling-item="responded">
             <time class="event-time" :datetime="respondedAt" :title="formatLogTime(respondedAt)">{{ formatEventTime(respondedAt) }}</time>
             <span class="event-node" aria-hidden="true" />
-            <div class="event-content"><h4>发送响应</h4>
+            <div class="event-content"><h4>{{ logText('events.responded') }}</h4>
               <div v-for="event in responded" :key="event.id" class="response-event" :data-response-event="event.id" :data-event-id="event.id" :class="{ 'focused-event': focused(event) }">
-                <div class="event-heading"><el-tag size="small" :type="event.status === 'FAILED' ? 'danger' : 'success'">{{ EVENT_STATUS_LABEL[event.status] }}</el-tag></div>
-                <p v-if="event.errorCode">错误码：<code>{{ event.errorCode }}</code></p><p v-if="eventDescription(event)">{{ eventDescription(event) }}</p>
-              </div><p v-if="!responded.length && !respondedAt">暂无发送响应记录。</p>
+                <div class="event-heading"><el-tag size="small" :type="event.status === 'FAILED' ? 'danger' : 'success'">{{ logLabel('eventStatuses', event.status) }}</el-tag></div>
+                <p v-if="event.errorCode">{{ logText('events.errorCode') }} · <code>{{ event.errorCode }}</code></p><p v-if="event.description">{{ event.description }}</p>
+              </div><p v-if="!responded.length && !respondedAt">{{ logText('events.missingResponded') }}</p>
             </div>
           </li>
         </ol>
@@ -93,14 +98,14 @@ function eventDescription(event) {
           <div class="event-content">
             <RequestLogStage v-if="entry.type === 'handling'" :stage="entry.stage" :request-id="requestId" compact :caller="caller" :focused-event="focusedEvent" />
             <template v-else>
-              <div class="event-heading"><strong>{{ entry.event.action }}</strong><el-tag v-if="!['CALL_STARTED','PUBLISH_STARTED'].includes(entry.event.kind)" :type="entry.event.status === 'FAILED' ? 'danger' : entry.event.status === 'SUCCESS' ? 'success' : 'info'" size="small">{{ EVENT_STATUS_LABEL[entry.event.status] || '—' }}</el-tag><span v-if="['CALL_STARTED','PUBLISH_STARTED'].includes(entry.event.kind) && entry.event.attemptId" class="event-attempt">{{ entry.event.attemptId }}</span><span v-if="entry.event.note" class="event-note">{{ entry.event.note }}</span></div>
-              <p v-if="entry.event.kind === 'RECEIVED'" class="entry-payload">申请人 ID：{{ entry.event.payload?.userId || '—' }}；接口类型：{{ entry.event.payload?.api || '—' }}<template v-if="caller">；调用方：{{ caller }}</template></p>
-              <p v-if="entry.event.errorCode">错误码：<code>{{ entry.event.errorCode }}</code></p><p v-if="eventDescription(entry.event)">{{ eventDescription(entry.event) }}</p>
+              <div class="event-heading"><strong>{{ entry.event.action }}</strong><el-tag v-if="!['CALL_STARTED','PUBLISH_STARTED'].includes(entry.event.kind)" :type="entry.event.status === 'FAILED' ? 'danger' : entry.event.status === 'SUCCESS' ? 'success' : 'info'" size="small">{{ logLabel('eventStatuses', entry.event.status, '—') }}</el-tag><span v-if="['CALL_STARTED','PUBLISH_STARTED'].includes(entry.event.kind) && entry.event.attemptId" class="event-attempt">{{ entry.event.attemptId }}</span><span v-if="entry.event.note" class="event-note">{{ entry.event.note }}</span></div>
+              <p v-if="entry.event.kind === 'RECEIVED'" class="entry-payload">{{ entryPayload(entry.event) }}</p>
+              <p v-if="entry.event.errorCode">{{ logText('events.errorCode') }} · <code>{{ entry.event.errorCode }}</code></p><p v-if="entry.event.description">{{ entry.event.description }}</p>
             </template>
           </div>
         </li>
       </ol>
-      <p v-else class="section-help">{{ stage.applicable === false ? '该阶段确定不会执行。' : '暂无采集到的 Event，不据此推断业务结果。' }}</p>
+      <p v-else class="section-help">{{ logText(stage.applicable === false ? 'events.notApplicable' : 'events.empty') }}</p>
     </div>
   </article>
 </template>

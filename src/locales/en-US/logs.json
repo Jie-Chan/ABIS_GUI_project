@@ -1,0 +1,151 @@
+{
+  "columns": {
+    "requestId": "Request ID",
+    "userId": "Applicant ID",
+    "modality": "Modality",
+    "apiType": "API type",
+    "receivedAt": "Received at",
+    "sourceIp": "Source IP",
+    "result": "Execution status",
+    "publication": "Publication status",
+    "duration": "Duration",
+    "actions": "Actions"
+  },
+  "modalities": {
+    "face": "Face",
+    "finger": "Fingerprint"
+  },
+  "apiTypes": {
+    "comparison": "1:1 Comparison",
+    "verification": "1:1 Verification",
+    "identification": "1:N Deduplication",
+    "enrollment": "Enrollment",
+    "delete": "Deletion"
+  },
+  "results": {
+    "success": "Succeeded",
+    "failure": "Failed",
+    "running": "Processing",
+    "waiting": "Queued",
+    "unknown": "Review required"
+  },
+  "publications": { "published": "Published", "pending": "Pending", "none": "No final response", "sync": "—" },
+  "modes": { "sync": "Synchronous", "async": "Asynchronous", "unknown": "Unrecorded" },
+  "filters": {
+    "requestPlaceholder": "Enter the full request ID",
+    "applicantPlaceholder": "Enter the full applicant ID",
+    "timeRange": "Time range",
+    "modality": "Modality",
+    "expand": "More filters",
+    "collapse": "Fewer filters",
+    "withCount": "{label} ({count})",
+    "disabled": "Unavailable"
+  },
+  "list": {
+    "returnToApplicant": "Back to applicant details",
+    "relatedRequests": "Showing requests linked to this enrollment change",
+    "allApplicantRequests": "View all requests for this applicant",
+    "empty": "No matching requests",
+    "searchFailed": "Search failed. Please try again.",
+    "exportTip": "Export all log fields for the current search"
+  },
+  "duration": { "total": "Total request duration", "elapsed": "Elapsed time", "handling": "ABIS processing time", "exportTotal": "Total duration" },
+  "detail": {
+    "title": "Request details",
+    "summaryLabel": "Request information",
+    "copyId": "Copy request ID",
+    "idCopied": "Request ID copied",
+    "copyFailed": "Could not copy the request ID. Select it to copy manually.",
+    "publicationStatus": "Response publication status",
+    "businessResult": "Result summary",
+    "callMode": "Request mode",
+    "historicalError": "Previous error",
+    "showEvent": "View event",
+    "reviewGuide": "Check the ABIS logs using the request ID, applicant ID, and received time.",
+    "collectionDelayed": "Some log entries may still be arriving",
+    "collectionDelayedDetail": "The status reflects the available entries. Late entries cannot overwrite request metadata or confirmed results.",
+    "attempt": "ABIS call attempt",
+    "selectAttempt": "Select an ABIS call attempt",
+    "process": "Processing",
+    "messages": "Request and response",
+    "images": "Image comparison",
+    "operation": "{modality} {api}",
+    "spacedOperation": "{modality} {api}"
+  },
+  "summary": {
+    "actions": { "enrollment": "Enrollment", "identification": "Deduplication", "delete": "Deletion", "comparison": "Comparison", "verification": "Verification", "other": "Request" },
+    "timeout": "The ABIS response timed out. The result is unconfirmed.",
+    "unconfirmed": "The result is unconfirmed. {description}",
+    "success": "{action} succeeded",
+    "successCandidates": "{action} succeeded · Candidates found: {count}",
+    "successPending": "{action} succeeded · Response pending publication",
+    "successRetried": "{action} succeeded after retry",
+    "failure": "{action} failed",
+    "failurePublished": "{action} failed · Failure response published",
+    "failurePending": "{action} failed · Failure response pending publication",
+    "retryPending": "{action} · Waiting to retry",
+    "withStatus": "{action} · {status}"
+  },
+  "stages": {
+    "ADAPTER_RECEIVED": "Receive request",
+    "ADAPTER_CALLING": "Call ABIS",
+    "ABIS_HANDLING": "ABIS processing",
+    "ADAPTER_RESPONDED": "Publish response"
+  },
+  "stageStatuses": { "WAITING": "Waiting", "RUNNING": "In progress", "SUCCESS": "Succeeded", "FAILED": "Failed", "UNKNOWN": "Result unknown", "notApplicable": "Not applicable", "retryPending": "Pending retry" },
+  "eventStatuses": { "STARTED": "Started", "SUCCESS": "Succeeded", "FAILED": "Failed" },
+  "events": {
+    "timeline": "Processing timeline",
+    "received": "Receive request",
+    "processing": "Process request",
+    "responded": "Send response",
+    "payload": "Applicant ID: {userId} · API type: {api}",
+    "caller": "Caller: {caller}",
+    "errorCode": "Error code",
+    "observedAt": "Collected at {time}. Event order and durations use the occurrence time.",
+    "startedAt": "Started at {time}",
+    "endedAt": "Ended at {time}",
+    "missingReceived": "No request receipt recorded.",
+    "missingResponded": "No record of a response being sent.",
+    "notApplicable": "This stage does not run for the request.",
+    "empty": "No events have been collected for this stage."
+  },
+  "messages": {
+    "request": "Request parameters",
+    "response": "Response body",
+    "requestJson": "ABIS request JSON",
+    "responseJson": "ABIS response JSON",
+    "missingRequest": "No request parameters recorded",
+    "missingResponse": "No response body recorded"
+  },
+  "comparison": {
+    "title": "Deduplication image comparison",
+    "loading": "Loading image comparison",
+    "readFailed": "Could not load image comparison. Please try again.",
+    "probeItem": "Probe item",
+    "probeOption": "Probe {number}",
+    "candidateControls": "Select a candidate image",
+    "candidateOption": "Candidate {number}",
+    "imageSource": "Images show the current enrolled samples",
+    "probeImage": "Probe image",
+    "candidateImage": "Candidate image",
+    "responseOrigin": "From this response",
+    "rank": "Rank: {rank}",
+    "score": "Match score: {score}",
+    "failure": "Deduplication failed",
+    "empty": "No candidates found",
+    "waiting": "Deduplication in progress",
+    "missing": "No deduplication result available"
+  },
+  "image": {
+    "zoom": "Enlarge {title}",
+    "loading": "Loading image…",
+    "missing": "No image available",
+    "deleted": "Image deleted or unavailable",
+    "failed": "Could not load the image",
+    "reload": "Reload",
+    "reloadImage": "Reload {title}",
+    "userId": "Applicant ID: ",
+    "closePreview": "Close preview"
+  }
+}

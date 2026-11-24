@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "timeRange": "时间范围",
+    "time": "时间",
+    "operator": "操作人",
+    "role": "角色",
+    "action": "操作类型",
+    "target": "操作对象",
+    "result": "结果",
+    "sourceIp": "来源 IP",
+    "sessionId": "会话 ID",
+    "operations": "操作",
+    "beforeValue": "变更前值",
+    "afterValue": "变更后值",
+    "failureCategory": "失败类别"
+  },
+  "operatorPlaceholder": "输入完整账号",
+  "detailTitle": "审计记录详情",
+  "queryFailed": "查询审计记录失败",
+  "retryQuery": "查询失败，请重试",
+  "noRecords": "暂无匹配记录",
+  "notRecorded": "未记录",
+  "roles": { "admin": "管理员", "operator": "运维员" },
+  "results": { "success": "成功", "fail": "失败" },
+  "actions": {
+    "login": "登录",
+    "logout": "登出",
+    "change password": "本人改密",
+    "update matching threshold": "修改匹配阈值",
+    "create user": "创建账户",
+    "update user": "编辑账户",
+    "Enable user": "启用账户",
+    "Disable user": "禁用账户",
+    "reset password": "密码重置",
+    "delete user": "删除账户"
+  },
+  "failureCategories": {
+    "account_unavailable": "账户不可用",
+    "invalid_credentials": "凭据校验失败"
+  }
+}

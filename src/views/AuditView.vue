@@ -8,13 +8,8 @@ import { useAppliedQuery } from '@/composables/useAppliedQuery'
 import { useNavigationStore } from '@/stores/navigation'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
-import {
-  downloadBlob,
-  timestampedName,
-  EXPORT_STARTED_MESSAGE,
-  EXPORT_FAILED_MESSAGE,
-} from '@/utils/csv'
-import { AUDIT_ACTION, AUDIT_ACTIONS } from '@/constants/audit'
+import { downloadBlob, timestampedName } from '@/utils/csv'
+import { AUDIT_ACTION, AUDIT_ACTIONS, AUDIT_RESULT, AUDIT_RESULTS, normalizeAuditAction, normalizeAuditResult, normalizeAuditFailure } from '@/constants/audit'
 import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 import { createDisplayDateTimeFormatter } from '@/utils/datetime'
 import { t } from '@/locales'
@@ -24,12 +19,25 @@ const navigation = useNavigationStore()
 const auditListConfig = consoleDisplayConfig.lists.audits
 const formatAuditTime = createDisplayDateTimeFormatter(undefined, { preserveSourceTime: true })
 const displayTime = value => formatAuditTime(value, auditListConfig.dateTimeFormat)
+const auditText = key => t(`audits.${key}`)
+const field = key => auditText(`fields.${key}`)
+const label = (group, value) => value ? t(`audits.${group}.${value}`, {}, value) : '—'
+
+function auditRecord(row) {
+  return {
+    ...row,
+    action: normalizeAuditAction(row.action),
+    result: normalizeAuditResult(row.result),
+    failureCategory: normalizeAuditFailure(row.failureCategory),
+  }
+}
+
 const initialQuery = {
   page: 1, pageSize: navigation.getPageSize('audits', auditListConfig.defaultPageSize),
   operator: '', action: '', result: '', ...auditListConfig.defaultSort,
 }
 const { query, appliedQuery, timeRange, rows, total, loading, error, load, search, resetQuery: resetAppliedQuery, changePage, changePageSize } = useAppliedQuery({
-  initialQuery, fetchPage: params => api.listAudits(params), failureMessage: '查询审计记录失败',
+  initialQuery, fetchPage: params => api.listAudits(params), project: auditRecord, failureMessage: () => auditText('queryFailed'),
 })
 const { tableRef, tableMaxHeight } = useRecordsTable(rows)
 function resetQuery() { return resetAppliedQuery({ ...initialQuery, pageSize: appliedQuery.value?.pageSize || query.value.pageSize }) }
@@ -56,17 +64,21 @@ watch(appliedQuery, async snapshot => {
 
 const detailVisible = ref(false)
 const detail = ref(null)
-const detailShowsChanges = computed(() => [
+const changeActions = new Set([
   AUDIT_ACTION.UPDATE_THRESHOLD,
   AUDIT_ACTION.CREATE_ACCOUNT,
+  AUDIT_ACTION.UPDATE_ACCOUNT,
+  AUDIT_ACTION.ENABLE_ACCOUNT,
   AUDIT_ACTION.DISABLE_ACCOUNT,
-].includes(detail.value?.action))
+  AUDIT_ACTION.DELETE_ACCOUNT,
+])
+const detailShowsChanges = computed(() => changeActions.has(detail.value?.action))
 
 function detailValue(value) {
   return value === undefined || value === null || value === '' ? '—' : value
 }
 
-const resultTagType = { 成功: 'success', 失败: 'danger' }
+const resultTagType = { [AUDIT_RESULT.SUCCESS]: 'success', [AUDIT_RESULT.FAILURE]: 'danger' }
 
 function openDetail(row) {
   detail.value = row
@@ -78,9 +90,9 @@ async function handleExport() {
   try {
     const blob = await api.exportAudits({ ...appliedQuery.value })
     downloadBlob(blob, timestampedName('abis_audit'))
-    ElMessage.success(EXPORT_STARTED_MESSAGE)
+    ElMessage.success(t('common.exportStarted'))
   } catch (e) {
-    ElMessage.error(e.message || EXPORT_FAILED_MESSAGE)
+    ElMessage.error(e.message || t('common.exportFailed'))
   } finally {
     exporting.value = false
   }
@@ -102,45 +114,48 @@ onMounted(load)
       />
 
       <el-form :inline="true" class="audits-filters query-filters" @submit.prevent="search">
-        <el-form-item label="时间范围" class="audit-time">
+        <el-form-item :label="field('timeRange')" class="audit-time">
           <QueryDateRange v-model="timeRange" />
         </el-form-item>
-        <el-form-item label="操作人">
-          <el-input v-model="query.operator" clearable placeholder="输入完整账号" style="width: 140px" @keyup.enter="search" />
+        <el-form-item :label="field('operator')">
+          <el-input v-model="query.operator" clearable :placeholder="auditText('operatorPlaceholder')" style="width: 148px" @keyup.enter="search" />
         </el-form-item>
-        <el-form-item label="操作类型">
-          <el-select v-model="query.action" clearable placeholder="全部" style="width: 130px">
-            <el-option v-for="a in AUDIT_ACTIONS" :key="a" :label="a" :value="a" />
+        <el-form-item :label="field('action')">
+          <el-select v-model="query.action" clearable :placeholder="t('common.all')" style="width: 154px">
+            <el-option v-for="action in AUDIT_ACTIONS" :key="action" :label="label('actions', action)" :value="action" />
           </el-select>
         </el-form-item>
-        <el-form-item label="结果">
-          <el-select v-model="query.result" clearable placeholder="全部" style="width: 80px">
-            <el-option label="成功" value="成功" />
-            <el-option label="失败" value="失败" />
+        <el-form-item :label="field('result')">
+          <el-select v-model="query.result" clearable :placeholder="t('common.all')" style="width: 92px">
+            <el-option v-for="result in AUDIT_RESULTS" :key="result" :label="label('results', result)" :value="result" />
           </el-select>
         </el-form-item>
         <el-form-item class="audit-actions">
-          <el-button type="primary" @click="search">查询</el-button>
-          <el-button @click="resetQuery">重置</el-button>
+          <el-button type="primary" @click="search">{{ t('common.search') }}</el-button>
+          <el-button @click="resetQuery">{{ t('common.reset') }}</el-button>
         </el-form-item>
       </el-form>
       </QueryPanel>
 
-      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" class="records-table" v-loading="loading" :empty-text="error ? '查询失败，请重试' : '暂无匹配记录'" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'operatedAt', order: initialQuery.sortOrder }" @sort-change="changeSort">
-        <el-table-column prop="operatedAt" label="时间" width="152" sortable="custom" :sort-orders="['descending', 'ascending']" show-overflow-tooltip>
+      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" class="records-table" v-loading="loading" :empty-text="auditText(error ? 'retryQuery' : 'noRecords')" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'operatedAt', order: initialQuery.sortOrder }" @sort-change="changeSort">
+        <el-table-column prop="operatedAt" :label="field('time')" width="152" sortable="custom" :sort-orders="['descending', 'ascending']" show-overflow-tooltip>
           <template #default="{ row }">{{ displayTime(row.operatedAt) }}</template>
         </el-table-column>
-        <el-table-column prop="operator" label="操作人" min-width="100" show-overflow-tooltip />
-        <el-table-column prop="roleLabel" label="角色" width="76" show-overflow-tooltip />
-        <el-table-column prop="action" label="操作类型" min-width="104" show-overflow-tooltip />
-        <el-table-column prop="target" label="操作对象" width="180" show-overflow-tooltip />
-        <el-table-column label="结果" width="72">
+        <el-table-column prop="operator" :label="field('operator')" min-width="100" show-overflow-tooltip />
+        <el-table-column prop="role" :label="field('role')" width="84" show-overflow-tooltip>
+          <template #default="{ row }">{{ label('roles', row.role || row.roleLabel) }}</template>
+        </el-table-column>
+        <el-table-column prop="action" :label="field('action')" min-width="104" show-overflow-tooltip>
+          <template #default="{ row }">{{ label('actions', row.action) }}</template>
+        </el-table-column>
+        <el-table-column prop="target" :label="field('target')" width="180" show-overflow-tooltip />
+        <el-table-column :label="field('result')" width="86">
           <template #default="{ row }">
-            <el-tag :type="resultTagType[row.result]">{{ row.result }}</el-tag>
+            <el-tag :type="resultTagType[row.result] ?? 'info'">{{ label('results', row.result) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="sourceIp" label="来源 IP" min-width="136" show-overflow-tooltip />
-        <el-table-column label="操作" width="88" fixed="right" align="center">
+        <el-table-column prop="sourceIp" :label="field('sourceIp')" min-width="136" show-overflow-tooltip />
+        <el-table-column :label="field('operations')" width="112" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">{{ t('common.detail') }}</el-button>
           </template>
@@ -154,24 +169,24 @@ onMounted(load)
         @update:current-page="changePage"
         @update:page-size="changePageSize"
       >
-        <el-button :loading="exporting" :disabled="!appliedQuery" @click="handleExport">导出 CSV</el-button>
+        <el-button :loading="exporting" :disabled="!appliedQuery" @click="handleExport">{{ t('common.exportCsv') }}</el-button>
       </RecordsFooter>
 
     </el-card>
 
-    <el-dialog v-model="detailVisible" title="审计记录详情" width="640px">
+    <el-dialog v-model="detailVisible" :title="auditText('detailTitle')" width="min(640px, calc(100vw - 24px))">
       <el-descriptions v-if="detail" class="audit-detail" :column="2" border>
-        <el-descriptions-item label="时间" :span="2">{{ displayTime(detail.operatedAt) }}</el-descriptions-item>
-        <el-descriptions-item label="操作人" :span="2">{{ detailValue(detail.operator) }}</el-descriptions-item>
-        <el-descriptions-item label="角色" :span="2">{{ detailValue(detail.roleLabel) }}</el-descriptions-item>
-        <el-descriptions-item label="操作类型" :span="2">{{ detailValue(detail.action) }}</el-descriptions-item>
-        <el-descriptions-item label="操作对象" :span="2">{{ detailValue(detail.target) }}</el-descriptions-item>
-        <el-descriptions-item v-if="detailShowsChanges" label="变更前值">{{ detailValue(detail.beforeValue) }}</el-descriptions-item>
-        <el-descriptions-item v-if="detailShowsChanges" label="变更后值">{{ detailValue(detail.afterValue) }}</el-descriptions-item>
-        <el-descriptions-item label="结果" :span="2">{{ detailValue(detail.result) }}</el-descriptions-item>
-        <el-descriptions-item v-if="detail.action === AUDIT_ACTION.LOGIN && detail.result === '失败'" label="失败类别" :span="2">{{ detail.failureCategory || '未记录' }}</el-descriptions-item>
-        <el-descriptions-item label="来源 IP" :span="2">{{ detailValue(detail.sourceIp) }}</el-descriptions-item>
-        <el-descriptions-item label="会话 ID" :span="2">{{ detailValue(detail.sessionId) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('time')" :span="2">{{ displayTime(detail.operatedAt) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('operator')" :span="2">{{ detailValue(detail.operator) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('role')" :span="2">{{ label('roles', detail.role || detail.roleLabel) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('action')" :span="2">{{ label('actions', detail.action) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('target')" :span="2">{{ detailValue(detail.target) }}</el-descriptions-item>
+        <el-descriptions-item v-if="detailShowsChanges" :label="field('beforeValue')">{{ detailValue(detail.beforeValue) }}</el-descriptions-item>
+        <el-descriptions-item v-if="detailShowsChanges" :label="field('afterValue')">{{ detailValue(detail.afterValue) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('result')" :span="2">{{ label('results', detail.result) }}</el-descriptions-item>
+        <el-descriptions-item v-if="detail.action === AUDIT_ACTION.LOGIN && detail.result === AUDIT_RESULT.FAILURE" :label="field('failureCategory')" :span="2">{{ detail.failureCategory ? label('failureCategories', detail.failureCategory) : auditText('notRecorded') }}</el-descriptions-item>
+        <el-descriptions-item :label="field('sourceIp')" :span="2">{{ detailValue(detail.sourceIp) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('sessionId')" :span="2">{{ detailValue(detail.sessionId) }}</el-descriptions-item>
       </el-descriptions>
     </el-dialog>
   </div>

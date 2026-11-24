@@ -127,27 +127,50 @@ const lines = computed(() => props.series.map(series => {
 }))
 const hasValues = computed(() => lines.value.some(line => line.segments.length > 0))
 const active = computed(() => points.value.find(point => point.time === selectedTime.value))
-const activeTooltipFields = computed(() => {
-  const fields = props.tooltipFields ?? props.series
-  return props.independentSeries && active.value
-    ? fields.filter(field => Object.hasOwn(active.value.sample, field.seriesKey ?? field.key))
-    : fields
+const activeTooltipFields = computed(() => props.tooltipFields ?? props.series)
+const nearbySeriesPoints = computed(() => {
+  const matches = new Map()
+  if (!props.independentSeries || !active.value) return matches
+  const { time } = active.value
+  for (const point of points.value) {
+    const distance = Math.abs(point.time - time)
+    if (distance > props.range.intervalMs) continue
+    for (const { key } of props.series) {
+      if (!Object.hasOwn(point.sample, key)) continue
+      const previous = matches.get(key)
+      if (!previous || distance < Math.abs(previous.time - time)) matches.set(key, point)
+    }
+  }
+  return matches
+})
+function pointForSeries(key) {
+  return props.independentSeries ? nearbySeriesPoints.value.get(key) : active.value
+}
+const activeMarkers = computed(() => {
+  const markers = new Map()
+  for (const { key } of props.series) {
+    const point = pointForSeries(key)
+    const value = point?.sample[key]
+    if (hasReading(value)) markers.set(key, { x: scaleX(point.time), y: scaleY(value) })
+  }
+  return markers
 })
 const showLegend = computed(() => Boolean(props.capacity || (props.independentSeries && props.series.length > 1)))
 const tooltipStyle = computed(() => {
   if (!active.value || selectionMode.value === 'touch') return undefined
-  const tooltipWidth = Math.min(width.value, props.tooltipFields ? 220 : 174)
+  const preferredWidth = props.independentSeries || props.tooltipFields ? 220 : 174
+  const tooltipWidth = Math.min(width.value, preferredWidth)
   const x = scaleX(active.value.time)
   const position = x + 10 + tooltipWidth <= width.value ? x + 10 : Math.max(0, x - tooltipWidth - 10)
   return { left: `${position}px`, width: `${tooltipWidth}px` }
 })
 
-function tooltipValue({ key, unit, totalKey }) {
-  const sample = active.value.sample
-  if (!totalKey) return unit ? formatMetric(sample[key], unit) : formatValue(sample[key])
-  const used = formatMetric(sample[key])
-  const total = formatMetric(sample[totalKey])
-  return `${used} / ${total}${Number.isFinite(sample[key]) || Number.isFinite(sample[totalKey]) ? ` ${unit}` : ''}`
+function tooltipValue({ key, seriesKey = key, unit, totalKey }) {
+  const sample = pointForSeries(seriesKey)?.sample
+  const value = sample?.[key]
+  if (!totalKey) return unit ? formatMetric(value, unit) : formatValue(value)
+  const total = sample?.[totalKey]
+  return `${formatMetric(value)} / ${formatMetric(total)}${Number.isFinite(value) || Number.isFinite(total) ? ` ${unit}` : ''}`
 }
 
 function clearSelection() {
@@ -225,13 +248,14 @@ function moveSelection(direction) {
                 <circle v-if="segment.point" :cx="segment.point.x" :cy="segment.point.y" r="2" />
                 <path v-else class="metric-line" :d="segment.path" fill="none" stroke-width="2" />
               </template>
-              <circle v-if="hasReading(active?.sample[line.key])" :cx="scaleX(active.time)" :cy="scaleY(active.sample[line.key])" r="3" />
+              <circle v-if="activeMarkers.has(line.key)" :cx="activeMarkers.get(line.key).x" :cy="activeMarkers.get(line.key).y" r="3" />
             </g>
             <line v-if="active" class="metric-cursor" :x1="scaleX(active.time)" :x2="scaleX(active.time)" :y1="top" :y2="bottom" stroke="#8b9ab3" stroke-dasharray="3 3" />
           </svg>
           <p v-if="!hasValues" class="metric-empty">{{ emptyText ?? monitorText('messages.noData') }}</p>
         </div>
-        <div v-if="active" class="metric-tooltip" :class="{ 'is-touch': selectionMode === 'touch' }" :style="tooltipStyle" role="status">
+        <div v-if="active" class="metric-tooltip" :class="{ 'is-touch': selectionMode === 'touch', 'has-instance-readings': independentSeries && !tooltipFields }"
+          :style="tooltipStyle" role="status">
           <time :datetime="active.sample.collectedAt">{{ formatMonitorDateTime(active.time) }}</time>
           <div v-for="field in activeTooltipFields" :key="field.key" class="tooltip-reading">
             <span><i v-if="field.color" class="series-mark" :style="{ color: field.color }" />{{ field.label }}</span>
@@ -263,6 +287,7 @@ function moveSelection(direction) {
 .metric-tooltip.is-touch { position: static; margin-top: 6px; }
 .metric-tooltip time { color: var(--abis-muted); }
 .tooltip-reading { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 10px; }
+.has-instance-readings .tooltip-reading > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tooltip-reading strong { white-space: nowrap; }
 .metric-empty { position: absolute; inset: 0 0 26px; display: grid; place-items: center; color: var(--abis-muted); margin: 0; font-size: 13px; pointer-events: none; }
 @media (max-width: 767px) { .metric-card { padding: 14px 12px 12px; } }

@@ -10,7 +10,10 @@ import { buildConfirmationMessage } from '@/utils/confirmation'
 import { optionalAccountFields } from '@/utils/account'
 import { CONFIRM_TITLE } from '@/constants/nav'
 import { useRecordsTable } from '@/composables/useRecordsTable'
+import QueryPanel from '@/components/QueryPanel.vue'
 import RecordsFooter from '@/components/RecordsFooter.vue'
+import UiIcon from '@/components/UiIcon.vue'
+import { t } from '@/locales'
 import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 
 const auth = useAuthStore()
@@ -72,6 +75,11 @@ async function load(params) {
 
 function search() {
   return load({ ...query.value, page: 1 })
+}
+
+function resetQuery() {
+  query.value.keyword = ''
+  return search()
 }
 
 function changePage(page) {
@@ -249,22 +257,28 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="account-page">
+  <div class="records-page account-page">
     <el-card>
-      <template #header>
-        <h1 class="account-title">账户管理</h1>
-      </template>
-      <el-alert v-if="error" :title="error" type="error" :closable="false" style="margin-bottom: 12px" />
-      <div class="toolbar">
-        <el-input v-model="query.keyword" placeholder="搜索用户名或姓名" clearable class="account-search" @keyup.enter="search" @clear="search" />
-        <el-button type="primary" :loading="loading" @click="search">查询</el-button>
-        <span class="spacer" />
-        <el-button v-if="canManage" type="primary" :disabled="saving" @click="openCreate">新建账户</el-button>
-      </div>
-      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="id" v-loading="loading" border style="width: 100%" :empty-text="error ? '查询失败，请重试' : '暂无匹配账户'">
+      <QueryPanel>
+        <el-alert v-if="error" :title="error" type="error" :closable="false" class="query-error" />
+        <el-form :inline="true" class="toolbar query-filters" @submit.prevent="search">
+          <el-form-item label="关键词" class="account-keyword">
+            <el-input v-model="query.keyword" placeholder="搜索用户名或姓名" clearable class="account-search" @clear="search" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" native-type="submit" :loading="loading"><UiIcon name="search" :size="16" />{{ t('common.search') }}</el-button>
+            <el-button @click="resetQuery">{{ t('common.reset') }}</el-button>
+          </el-form-item>
+          <el-form-item v-if="canManage" class="account-create-action">
+            <el-button type="primary" :disabled="saving" @click="openCreate">新建账户</el-button>
+          </el-form-item>
+        </el-form>
+      </QueryPanel>
+      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="id" class="records-table" v-loading="loading" border scrollbar-always-on :scrollbar-tabindex="0" :empty-text="error ? '查询失败，请重试' : '暂无匹配账户'">
         <el-table-column prop="id" label="账户 ID" min-width="90" />
-        <el-table-column prop="username" label="用户名" min-width="160">
-          <template #default="{ row }"><div class="account-name">{{ row.username }}</div><div class="account-display-name">{{ row.displayName || '—' }}</div></template>
+        <el-table-column prop="username" label="用户名" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="displayName" label="姓名" min-width="120" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.displayName || '—' }}</template>
         </el-table-column>
         <el-table-column label="角色" width="110">
           <template #default="{ row }">{{ ROLE_LABEL[row.role] || row.role || '未知' }}</template>
@@ -283,22 +297,24 @@ onMounted(load)
         </el-table-column>
         <el-table-column label="操作" :width="canManage ? 190 : 130" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="canManage" link type="primary" :disabled="saving || loading" @click="openEdit(row)">编辑</el-button>
-            <el-tooltip v-if="canManage" :content="toggleReason(row)" :disabled="canToggle(row)" :trigger="['hover', 'focus', 'click']">
-              <span class="status-action" :tabindex="canToggle(row) ? undefined : 0" :aria-label="canToggle(row) ? undefined : toggleReason(row)">
-                <el-button link type="primary" :class="{ 'account-status-locked': !canToggle(row) }" :disabled="saving || loading || !canToggle(row)" @click="toggleEnabled(row)">{{ row.enabled ? '禁用' : '启用' }}</el-button>
-              </span>
-            </el-tooltip>
-            <el-dropdown v-if="canReset(row) || canDelete(row)" trigger="click" :disabled="saving || loading" @command="command => command === 'reset' ? handleResetPassword(row) : handleDelete(row)">
-              <el-button link type="primary" :disabled="saving || loading" :aria-label="`更多：${row.username}`">更多</el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item v-if="canReset(row)" command="reset">重置密码</el-dropdown-item>
-                  <el-dropdown-item v-if="canDelete(row)" command="delete" class="account-delete-action" divided>删除</el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-            <span v-if="!canManage && !canReset(row)" class="read-only">仅可查看</span>
+            <div class="account-row-actions">
+              <el-button v-if="canManage" link type="primary" :disabled="saving || loading" @click="openEdit(row)">编辑</el-button>
+              <el-tooltip v-if="canManage" :content="toggleReason(row)" :disabled="canToggle(row)" :trigger="['hover', 'focus', 'click']">
+                <span class="status-action" :tabindex="canToggle(row) ? undefined : 0" :aria-label="canToggle(row) ? undefined : toggleReason(row)">
+                  <el-button link type="primary" :class="{ 'account-status-locked': !canToggle(row) }" :disabled="saving || loading || !canToggle(row)" @click="toggleEnabled(row)">{{ row.enabled ? '禁用' : '启用' }}</el-button>
+                </span>
+              </el-tooltip>
+              <el-dropdown v-if="canReset(row) || canDelete(row)" trigger="click" :disabled="saving || loading" @command="command => command === 'reset' ? handleResetPassword(row) : handleDelete(row)">
+                <el-button link type="primary" :disabled="saving || loading" :aria-label="`更多：${row.username}`">更多</el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item v-if="canReset(row)" command="reset">重置密码</el-dropdown-item>
+                    <el-dropdown-item v-if="canDelete(row)" command="delete" class="account-delete-action" divided>删除</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+              <span v-if="!canManage && !canReset(row)" class="read-only">仅可查看</span>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -333,23 +349,20 @@ onMounted(load)
 </template>
 
 <style scoped>
-.account-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 24px; }
-.account-page > :deep(.el-card > .el-card__header) { padding: 14px 20px; }
-.account-page > :deep(.el-card > .el-card__body) { padding: 16px 20px; }
+.query-error { margin-bottom: 12px; }
 .account-page :deep(.el-table td.el-table__cell) { padding-block: 10px; }
-.account-name { overflow-wrap: anywhere; }
-.account-display-name { color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.status-action { display: inline-flex; margin: 0 12px; }
+.account-row-actions { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.status-action { display: inline-flex; }
 .status-action:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 3px; }
 :global(.account-delete-action) { color: var(--el-color-danger) !important; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.account-page .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.toolbar > .el-form-item { max-width: 100%; margin: 0; }
+.toolbar > .account-create-action { margin-inline-start: auto; }
 .account-search { width: 240px; max-width: 100%; }
-.spacer { flex: 1; }
-.note { margin: 18px 0 0; color: #718096; font-size: 12px; line-height: 1.8; }
 .role-hint { color: #718096; font-size: 12px; line-height: 1.8; margin-top: 4px; }
 .account-page .el-button.account-status-locked.is-disabled { color: var(--el-text-color-placeholder); }
 @media (max-width: 767px) {
-  .account-page > :deep(.el-card > .el-card__header), .account-page > :deep(.el-card > .el-card__body) { padding-inline: 16px; }
+  .toolbar > .account-keyword, .account-search { width: 100%; }
   .account-page :deep(.el-table-fixed-column--right) { position: static !important; }
   .account-page :deep(.el-table-fixed-column--right::before) { display: none; }
 }

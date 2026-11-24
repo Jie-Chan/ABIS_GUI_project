@@ -11,7 +11,7 @@ export async function copyText(text) {
   document.body.append(input)
   try {
     input.select()
-    if (!document.execCommand('copy')) throw new Error('复制失败，请选择请求 ID 手动复制')
+    if (!document.execCommand('copy')) throw new Error('COPY_FAILED')
   } finally {
     input.remove()
     previous?.focus({ preventScroll: true })

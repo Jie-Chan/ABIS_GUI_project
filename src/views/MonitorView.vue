@@ -5,6 +5,7 @@ import { useNavigationStore } from '@/stores/navigation'
 import { useMonitorStore } from '@/stores/monitor'
 import { HOST_RESOURCE_RANGES } from '@/constants/hostResources'
 import { MONITOR_SERVICE_GROUPS, MONITOR_STATUS_META } from '@/constants/monitor'
+import { locale } from '@/locales'
 import { monitorText } from '@/locales/monitor'
 import { localDisplayName } from '@/utils/displayName'
 import MonitorDetailHeader from '@/components/MonitorDetailHeader.vue'
@@ -16,6 +17,7 @@ const store = useMonitorStore()
 const navigation = useNavigationStore()
 const highlightedStatus = ref('all')
 const detailContent = ref(null)
+const instancesCollapsed = ref(false)
 const range = computed(() => HOST_RESOURCE_RANGES[store.rangeId])
 const statusIcons = { normal: 'check', running: 'pulse', abnormal: 'alert', unknown: 'info' }
 
@@ -48,15 +50,23 @@ const groups = computed(() => {
     id: group.id,
     label: monitorText('serviceGroups.' + group.id),
     services: group.serviceIds.map(id => {
-      const configured = byId.get(id) ?? []
-      const instances = id === 'gateway' ? configured.map(instance => instance.status === 'running'
-        ? { ...instance, status: 'normal' } : instance) : configured
-      return { id, name: monitorText('services.' + id), instances, ...serviceSummary(instances) }
+      const name = monitorText('services.' + id)
+      const instances = (byId.get(id) ?? []).map((instance, index) => ({
+        ...instance,
+        name: typeof instance.instanceDisplayName?.['zh-CN'] === 'string'
+          ? localDisplayName(instance.instanceDisplayName, locale.value)
+          : monitorText('instanceName', { name, number: String(index + 1).padStart(2, '0') }),
+        status: id === 'gateway' && instance.status === 'running' ? 'normal' : instance.status,
+      }))
+      return { id, name, instances, ...serviceSummary(instances) }
     }),
   }))
 })
 const services = computed(() => groups.value.flatMap(group => group.services).filter(service => service.instances.length))
 const selectedService = computed(() => services.value.find(service => service.id === store.serviceId))
+const multipleInstances = computed(() => (selectedService.value?.instances.length ?? 0) > 1)
+const showInstanceSummary = computed(() => multipleInstances.value && instancesCollapsed.value)
+const instanceToggleLabel = computed(() => monitorText(showInstanceSummary.value ? 'actions.expandInstances' : 'actions.collapseInstances'))
 const summary = computed(() => [
   { key: 'all', label: monitorText('status.all'), count: store.fetchedAt ? services.value.length : null },
   ...['normal', 'abnormal', 'unknown'].map(key => ({
@@ -108,7 +118,7 @@ onUnmounted(() => { active = false; store.stop() })
         <h2 :id="'service-group-' + group.id" class="service-group-label">{{ group.label }}</h2>
         <article v-for="service in group.services" :key="service.id" class="service-card" :data-service="service.id">
           <button v-if="service.instances.length" type="button" class="service-row service-toggle"
-            :data-status="service.status" :class="highlightClass(service.status)" :aria-pressed="store.serviceId === service.id"
+            :data-status="statusCategory(service.status)" :class="highlightClass(service.status)" :aria-pressed="store.serviceId === service.id"
             aria-controls="service-detail" @click="selectService(service.id)">
             <span class="service-identity">
               <span class="service-name">{{ service.name }}</span>
@@ -136,16 +146,29 @@ onUnmounted(() => { active = false; store.stop() })
     <section id="service-detail" class="service-detail monitor-panel" :aria-label="monitorText('accessibility.serviceDetail')">
       <MonitorDetailHeader v-if="selectedService" :title="selectedService.name"
         :range-id="store.rangeId" :failure="store.trendError && !store.error ? monitorText('messages.containerTrendFailed') : ''"
-        :loading="store.loading" @update:range-id="store.selectRange" @retry="store.refresh()" />
+        :loading="store.loading" @update:range-id="store.selectRange" @retry="store.refresh()">
+        <button v-if="multipleInstances" type="button" class="instance-toggle monitor-action"
+          :aria-label="instanceToggleLabel" :title="instanceToggleLabel" :aria-expanded="!showInstanceSummary" aria-controls="service-instance-list"
+          :aria-describedby="showInstanceSummary ? 'service-instance-counts' : undefined" @click="instancesCollapsed = !instancesCollapsed">
+          <span>{{ instanceToggleLabel }}</span>
+          <UiIcon name="arrow" :size="12" />
+        </button>
+      </MonitorDetailHeader>
       <div ref="detailContent" class="service-detail-content monitor-panel-body">
         <template v-if="selectedService">
-          <ul class="service-instances" :aria-label="monitorText('accessibility.instances')">
+          <div v-if="showInstanceSummary" id="service-instance-counts" class="instance-summary">
+            <span>{{ monitorText('status.instanceTotal', { count: selectedService.instances.length }) }}</span>
+            <span v-for="part in selectedService.counts" :key="part.state" class="state-count" :data-status="part.state">
+              <span class="state-separator" aria-hidden="true"> · </span>{{ monitorText('status.instanceCount', { count: part.count, status: part.label }) }}
+            </span>
+          </div>
+          <ul v-show="!showInstanceSummary" id="service-instance-list" class="service-instances" :aria-label="monitorText('accessibility.instances')">
             <li v-for="instance in selectedService.instances" :key="instance.hostId" class="instance-row"
-              :class="highlightClass(instance.status)" :data-host-id="instance.hostId">
+              :class="highlightClass(instance.status)" :data-status="statusCategory(instance.status)" :data-host-id="instance.hostId">
               <router-link class="instance-link" :to="{ name: 'host-resources', query: { hostId: instance.hostId } }"
                 :aria-label="monitorText('actions.viewNamedHost', { name: localDisplayName(instance.displayName) })">
                 <span class="instance-identity">
-                  <span class="instance-name">{{ localDisplayName(instance.displayName) }}</span>
+                  <span class="instance-name">{{ instance.name }}</span>
                   <span v-if="instance.ip" class="instance-ip">{{ instance.ip }}</span>
                 </span>
                 <span class="instance-actions">
@@ -189,7 +212,6 @@ onUnmounted(() => { active = false; store.stop() })
   color: var(--el-text-color-primary);
   text-align: start;
 }
-.service-row[data-status="abnormal"] { border-color: #f1c8cb; background: var(--el-color-danger-light-9); }
 .service-toggle:hover { border-color: var(--el-color-primary-light-5); }
 .service-toggle[aria-pressed="true"] { box-shadow: inset 3px 0 var(--el-color-primary); border-color: var(--el-color-primary-light-5); }
 .service-toggle:focus-visible { outline-offset: 2px; }
@@ -204,24 +226,52 @@ onUnmounted(() => { active = false; store.stop() })
 .service-status[data-status="abnormal"], .service-count[data-status="abnormal"], .state-count[data-status="abnormal"] { color: var(--el-color-danger); }
 .service-status[data-status="unknown"], .service-count[data-status="unknown"], .state-count[data-status="unknown"], .state-separator { color: var(--el-color-info); }
 .state-separator { padding-inline: 3px; }
-.service-row.is-highlighted, .instance-row.is-highlighted { box-shadow: inset 3px 0 var(--el-color-primary); }
-.service-row.is-highlighted:not([data-status="abnormal"]), .instance-row.is-highlighted { background: #edf3ff; }
+.service-row.is-highlighted, .instance-row.is-highlighted {
+  background: #edf3ff;
+  box-shadow: inset 3px 0 var(--el-color-primary);
+}
+.service-row.is-highlighted[data-status="normal"], .instance-row.is-highlighted[data-status="normal"] {
+  background: var(--el-color-success-light-9);
+  box-shadow: inset 3px 0 var(--el-color-success);
+}
+.service-row.is-highlighted[data-status="normal"] { border-color: var(--el-color-success-light-7); }
+.service-row.is-highlighted[data-status="abnormal"], .instance-row.is-highlighted[data-status="abnormal"] {
+  background: var(--el-color-danger-light-9);
+  box-shadow: inset 3px 0 var(--el-color-danger);
+}
+.service-row.is-highlighted[data-status="abnormal"] { border-color: var(--el-color-danger-light-7); }
 .service-row.is-dimmed, .instance-row.is-dimmed { background: var(--el-fill-color-light); color: var(--abis-muted); }
-.service-row.is-dimmed[data-status="abnormal"] { background: #fff7f7; }
 .service-row.is-dimmed[aria-pressed="true"] { box-shadow: inset 3px 0 var(--el-color-primary-light-5); }
-.service-instances { display: grid; flex: none; margin: 0 0 14px; padding: 0; list-style: none; background: #f4f7fc; }
+.service-instances, .instance-summary { flex: none; margin: 0 0 14px; background: #f4f7fc; }
+.service-instances { display: grid; padding: 0; list-style: none; }
 .instance-row + .instance-row { border-top: 1px solid var(--abis-table-border); }
-.instance-link {
+.instance-link, .instance-summary {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.instance-link {
+  justify-content: space-between;
   gap: 12px;
-  min-height: 60px;
-  padding: 10px;
   color: var(--el-text-color-primary);
   text-decoration: none;
 }
-.instance-identity { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.instance-summary {
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 2px;
+  min-width: 0;
+  color: var(--abis-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.instance-toggle { flex: none; font-weight: 600; }
+.instance-toggle:hover { background: var(--el-color-primary-light-8); }
+.instance-toggle svg { transform: rotate(90deg); }
+.instance-toggle[aria-expanded="true"] svg { transform: rotate(-90deg); }
+.instance-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; overflow-wrap: anywhere; }
 .instance-name { font-size: 14px; font-weight: 600; line-height: 20px; }
 .instance-ip { color: var(--abis-muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .instance-actions { display: flex; flex: none; align-items: center; gap: 12px; }
@@ -240,7 +290,14 @@ onUnmounted(() => { active = false; store.stop() })
 @container monitor (max-width: 759px) {
   .service-groups { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .service-group { grid-template-rows: auto repeat(2, minmax(56px, 1fr)); gap: 6px; padding: 10px 12px; }
-  .instance-link { padding-inline: 8px; }
-  .instance-link, .instance-actions { gap: 8px; }
+  .instance-link, .instance-summary { padding-inline: 6px; }
+  .instance-link, .instance-actions { column-gap: 6px; }
+  .instance-identity { column-gap: 4px; }
+  .instance-state { min-width: 0; padding-inline: 6px; }
+  .instance-action { gap: 4px; padding-inline: 6px; }
+}
+@container monitor (max-width: 330px) {
+  .instance-toggle { width: 32px; padding: 0; }
+  .instance-toggle > span { display: none; }
 }
 </style>

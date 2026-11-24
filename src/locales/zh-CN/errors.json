@@ -1,0 +1,68 @@
+{
+  "network": "无法连接管理服务，请检查网络后重试",
+  "timeout": "接口请求超时，请稍后重试",
+  "http": "接口请求失败（HTTP {status}）",
+  "operationFailed": "操作失败，请稍后重试",
+  "staleData": "数据暂未更新",
+  "refreshDetail": "{summary}：{reason}",
+  "logs": {
+    "query": "查询调用日志失败",
+    "stale": "日志数据暂未更新",
+    "serverTime": "日志数据暂未更新：缺少有效的服务端时间",
+    "offline": "日志数据暂未更新：网络连接已断开",
+    "detail": "读取请求详情失败，请重试"
+  },
+  "thresholds": {
+    "load": "读取失败，请刷新页面重试。{reason}",
+    "save": "保存失败"
+  },
+  "keys": {
+    "INVALID_CREDENTIALS": "用户名或密码有误",
+    "UNAUTHENTICATED": "登录状态已失效，请重新登录",
+    "FORBIDDEN": "没有权限执行此操作",
+    "NOT_FOUND": "未找到所请求的记录",
+    "VALIDATION_ERROR": "请求参数有误，请检查后重试",
+    "CONFLICT": "当前数据与操作冲突，请刷新后重试",
+    "TOO_MANY_REQUESTS": "请求过于频繁，请稍后重试",
+    "INTERNAL_ERROR": "服务暂时无法处理请求，请稍后重试",
+    "THRESHOLD_READBACK_FAILED": "配置已保存，但暂时无法确认当前值，请刷新页面确认。确认前请勿重复提交。"
+  },
+  "operations": {
+    "login": {
+      "UNAUTHENTICATED": "用户名或密码有误",
+      "FORBIDDEN": "当前账户无法登录，请联系管理员"
+    },
+    "changePassword": { "INVALID_CREDENTIALS": "原密码有误" },
+    "account": { "NOT_FOUND": "账户不存在" },
+    "applicant": { "NOT_FOUND": "申请人不存在或已不在库中" },
+    "image": { "NOT_FOUND": "未找到入库图像" },
+    "log": { "NOT_FOUND": "未找到对应的请求日志" },
+    "comparison": { "NOT_FOUND": "未找到对应请求的比对图像" },
+    "logExport": { "INTERNAL_ERROR": "日志导出失败，请稍后重试" },
+    "auditExport": { "INTERNAL_ERROR": "审计导出失败，请稍后重试" },
+    "monitorHealth": { "INTERNAL_ERROR": "读取服务状态失败" },
+    "hostResources": { "INTERNAL_ERROR": "读取主机资源失败" }
+  },
+  "response": {
+    "businessCode": "管理 API 响应缺少有效的业务码 code",
+    "businessData": "管理 API 响应缺少有效的业务对象 data",
+    "operationUnconfirmed": "服务端未确认操作成功",
+    "list": "列表响应缺少有效的 items 或 total",
+    "account": "认证响应缺少有效的账户或角色",
+    "token": "登录响应缺少 Token",
+    "accountDeletion": "服务端未确认账户删除成功",
+    "applicantId": "申请人详情的 ID 与所选申请人不一致",
+    "applicantChanges": "申请人详情的 changes 格式无效",
+    "changeApplicantId": "入库变更记录的申请人 ID 与所选申请人不一致",
+    "logMissingId": "日志记录缺少请求 ID",
+    "logId": "日志详情的请求 ID 与所选记录不一致",
+    "comparisonId": "图像比对响应的请求 ID 与所选记录不一致",
+    "comparisonModality": "图像比对响应缺少有效的模态",
+    "comparisonCandidates": "图像比对响应缺少有效的候选结果",
+    "exportFile": "导出接口未返回有效文件",
+    "exportJson": "导出接口返回了 JSON 响应",
+    "exportHtml": "导出接口返回了网页，请检查管理 API 地址",
+    "hostDirectory": "读取主机名录失败"
+  },
+  "unavailable": "该功能不在本次 HTTP 联调范围内"
+}

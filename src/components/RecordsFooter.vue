@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE } from '@/constants/pagination'
+import { t } from '@/locales'
 defineProps({
   currentPage: { type: Number, default: 1 }, pageSize: { type: Number, default: DEFAULT_PAGE_SIZE },
   total: { type: Number, default: 0 },
@@ -13,7 +14,7 @@ onMounted(() => { media = window.matchMedia('(max-width: 767px)'); updateViewpor
 onBeforeUnmount(() => media?.removeEventListener('change', updateViewport))
 </script>
 <template>
-  <footer class="records-footer" aria-label="列表操作与分页">
+  <footer class="records-footer" :aria-label="t('common.pagination.label')">
     <div v-if="$slots.default" class="footer-actions"><slot /></div>
     <el-pagination
       :current-page="currentPage" :page-size="pageSize" :total="total"
@@ -22,8 +23,8 @@ onBeforeUnmount(() => media?.removeEventListener('change', updateViewport))
       @update:current-page="page => emit('update:currentPage', page)"
     >
       <span class="el-pagination__sizes">
-        <el-select :model-value="pageSize" aria-label="每页条数" :validate-event="false" @update:model-value="size => emit('update:pageSize', size)">
-          <el-option v-for="size in PAGE_SIZE_OPTIONS" :key="size" :value="size" :label="`${size} 条/页`" />
+        <el-select :model-value="pageSize" :aria-label="t('common.pagination.pageSize')" :validate-event="false" @update:model-value="size => emit('update:pageSize', size)">
+          <el-option v-for="size in PAGE_SIZE_OPTIONS" :key="size" :value="size" :label="t('common.pagination.rowsPerPage', { size })" />
         </el-select>
       </span>
     </el-pagination>

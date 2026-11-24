@@ -1,16 +1,17 @@
 <script setup>
 import { ref, watch } from 'vue'
+import { logText } from '@/locales/logs.js'
 import { formatLogTime } from '@/utils/log'
 const props = defineProps({ record: Object, visible: Boolean, requestBody: { default: null }, responseBody: { default: null }, selectedResponse: { default: null }, responseCount: Number })
 const expanded = ref(['request','response'])
 watch([() => props.record.requestId, () => props.visible], () => { expanded.value = ['request','response'] })
 </script>
 <template>
-      <section class="request-response" aria-label="接口报文">
+      <section class="request-response" :aria-label="logText('detail.messages')">
         <p v-if="responseCount > 1 && selectedResponse" class="section-help">{{ selectedResponse.attemptId }} · {{ formatLogTime(selectedResponse.at) }}</p>
         <el-collapse v-model="expanded">
-          <el-collapse-item title="请求参数" name="request"><pre v-if="requestBody != null" tabindex="0" aria-label="ABIS 请求 JSON">{{ JSON.stringify(requestBody, null, 2) }}</pre><p v-else>暂无请求参数记录</p></el-collapse-item>
-          <el-collapse-item title="响应结果" name="response"><pre v-if="responseBody != null" tabindex="0" aria-label="ABIS 响应 JSON">{{ JSON.stringify(responseBody, null, 2) }}</pre><p v-else>暂无响应正文记录</p></el-collapse-item>
+          <el-collapse-item :title="logText('messages.request')" name="request"><pre v-if="requestBody != null" tabindex="0" :aria-label="logText('messages.requestJson')">{{ JSON.stringify(requestBody, null, 2) }}</pre><p v-else>{{ logText('messages.missingRequest') }}</p></el-collapse-item>
+          <el-collapse-item :title="logText('messages.response')" name="response"><pre v-if="responseBody != null" tabindex="0" :aria-label="logText('messages.responseJson')">{{ JSON.stringify(responseBody, null, 2) }}</pre><p v-else>{{ logText('messages.missingResponse') }}</p></el-collapse-item>
         </el-collapse>
       </section>
 </template>

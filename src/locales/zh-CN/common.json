@@ -1,6 +1,33 @@
 {
   "search": "查询",
   "reset": "重置",
+  "retry": "重试",
+  "close": "关闭",
+  "queryFilters": "查询条件",
   "detail": "查看详情",
-  "closeImage": "关闭图像"
+  "closeImage": "关闭图像",
+  "all": "全部",
+  "language": "语言",
+  "exportCsv": "导出 CSV",
+  "exportStarted": "导出已开始",
+  "exportFailed": "导出失败",
+  "pagination": {
+    "label": "列表操作与分页",
+    "pageSize": "每页条数",
+    "rowsPerPage": "{size} 条/页"
+  },
+  "dateRange": {
+    "select": "选择时间范围",
+    "startTime": "开始时间",
+    "endTime": "结束时间",
+    "startDate": "开始日期",
+    "endDate": "结束日期",
+    "selectDate": "请选择日期",
+    "separator": "至",
+    "clear": "清空",
+    "confirm": "确定",
+    "incomplete": "请选择完整的起止日期和时间",
+    "invalidOrder": "结束时间须晚于或等于开始时间",
+    "shortcuts": { "lastHour": "最近一小时", "today": "今天", "last7Days": "最近七天" }
+  }
 }
