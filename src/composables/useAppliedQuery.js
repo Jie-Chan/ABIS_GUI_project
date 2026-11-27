@@ -12,17 +12,20 @@ export function useAppliedQuery({ initialQuery, fetchPage, project = value => va
   const loading = ref(false)
   const refreshing = ref(false)
   // 保存错误对象，切换显示语言时可以重新读取提示。
-  const errorState = shallowRef('')
-  const error = computed({
+  const queryFailure = shallowRef(null)
+  const refreshFailure = shallowRef('')
+  const queryError = computed(() => queryFailure.value
+    ? queryFailure.value.cause?.message || toValue(failureMessage)
+    : '')
+  const refreshError = computed({
     get() {
-      const failure = errorState.value
-      if (!failure || typeof failure === 'string') return failure || ''
+      const failure = refreshFailure.value
+      if (typeof failure === 'string') return failure
       const message = failure.cause?.message
-      if (!failure.background) return message || toValue(failureMessage)
       const summary = toValue(refreshFailureMessage)
       return message ? t('errors.refreshDetail', { summary, reason: message }) : summary
     },
-    set(message) { errorState.value = message },
+    set(message) { refreshFailure.value = message },
   })
   let sequence = 0
   onBeforeUnmount(() => { sequence++ })
@@ -38,13 +41,16 @@ export function useAppliedQuery({ initialQuery, fetchPage, project = value => va
     const id = ++sequence
     loading.value = !background
     refreshing.value = background
-    if (!background) error.value = ''
+    if (!background) {
+      queryFailure.value = null
+      refreshError.value = ''
+    }
     try {
       const result = await fetchPage(snapshot)
       if (id !== sequence) return
       rows.value = result.items.map(project)
       total.value = result.total
-      error.value = ''
+      refreshError.value = ''
       metadata.value = result
       if (!background) {
         appliedQuery.value = snapshot
@@ -53,7 +59,9 @@ export function useAppliedQuery({ initialQuery, fetchPage, project = value => va
       }
       return result
     } catch (e) {
-      if (id === sequence) errorState.value = { cause: e, background }
+      if (id !== sequence) return
+      if (background) refreshFailure.value = { cause: e }
+      else queryFailure.value = { cause: e }
     } finally {
       if (id === sequence) {
         loading.value = false
@@ -77,5 +85,5 @@ export function useAppliedQuery({ initialQuery, fetchPage, project = value => va
   function refresh() {
     if (appliedQuery.value) return load(appliedQuery.value, { background: true })
   }
-  return { query, appliedQuery, timeRange, rows, total, metadata, loading, refreshing, error, load, refresh, search, resetQuery, changePage, changePageSize }
+  return { query, appliedQuery, timeRange, rows, total, metadata, loading, refreshing, queryError, refreshError, load, refresh, search, resetQuery, changePage, changePageSize }
 }

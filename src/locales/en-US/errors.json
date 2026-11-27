@@ -5,6 +5,13 @@
   "operationFailed": "The operation failed. Try again in a moment.",
   "staleData": "Data is out of date.",
   "refreshDetail": "{summary} {reason}",
+  "forms": {
+    "login": "Could not sign in. Try again in a moment.",
+    "loginCredentials": "Invalid username or password.",
+    "loginUnavailable": "Account not found or disabled.",
+    "account": "Could not save the account. Try again in a moment.",
+    "password": "Could not change the password. Try again in a moment."
+  },
   "logs": {
     "query": "Could not load request logs.",
     "stale": "Log data is out of date.",
@@ -14,7 +21,8 @@
   },
   "thresholds": {
     "load": "Could not load thresholds. Refresh and try again. {reason}",
-    "save": "Could not save thresholds."
+    "save": "Could not save thresholds. Try again in a moment.",
+    "pending": "Settings pending confirmation"
   },
   "keys": {
     "INVALID_CREDENTIALS": "Invalid username or password.",
@@ -25,7 +33,12 @@
     "CONFLICT": "This action conflicts with the current data. Refresh and try again.",
     "TOO_MANY_REQUESTS": "Too many requests. Try again in a moment.",
     "INTERNAL_ERROR": "The service could not process the request. Try again in a moment.",
-    "THRESHOLD_READBACK_FAILED": "The settings were saved, but their current values could not be confirmed. Refresh the page before submitting again."
+    "THRESHOLD_READBACK_FAILED": "Threshold changes were submitted. The current values could not be confirmed. Refresh the page to check them before submitting again."
+  },
+  "permissions": {
+    "monitoring": "You do not have permission to view monitoring data.",
+    "applicants": "You do not have permission to view applicants.",
+    "images": "You do not have permission to view images."
   },
   "operations": {
     "login": {
@@ -47,7 +60,7 @@
     "businessCode": "The management API response is missing a valid code.",
     "businessData": "The management API response is missing a valid data object.",
     "operationUnconfirmed": "The service did not confirm the operation.",
-    "list": "The list response contains invalid items or total fields.",
+    "list": "The list response is missing a valid “items” or “total” field.",
     "account": "The authentication response is missing a valid account or role.",
     "token": "The sign-in response is missing a token.",
     "accountDeletion": "The service did not confirm account deletion.",
@@ -62,7 +75,7 @@
     "exportFile": "The export response did not contain a valid file.",
     "exportJson": "The export endpoint returned JSON instead of a file.",
     "exportHtml": "The export endpoint returned a web page. Check the management API address.",
-    "hostDirectory": "Could not load the host directory."
+    "hostDirectory": "Could not load the host list."
   },
   "unavailable": "This feature is unavailable in integration mode."
 }

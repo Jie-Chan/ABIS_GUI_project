@@ -9,20 +9,20 @@ import MonitorStatusSummary from '@/components/MonitorStatusSummary.vue'
 import UiIcon from '@/components/UiIcon.vue'
 import { DEFAULT_HOST_RESOURCE_RANGE, HOST_RESOURCE_GROUPS, HOST_RESOURCE_RANGES } from '@/constants/hostResources'
 import { MONITOR_REFRESH_INTERVAL_MS } from '@/constants/monitor'
-import { formatMonitorDateTime, monitorText } from '@/locales/monitor'
+import { formatMonitorDateTime, monitorLocale, monitorText } from '@/locales/monitor'
 import { formatMetric, formatRate } from '@/utils/hostMetrics'
 import { localDisplayName } from '@/utils/displayName'
 
-const overview = [
+const overview = computed(() => [
   { key: 'cpuPercent', label: monitorText('metrics.cpuPercent') },
   { key: 'memoryPercent', label: monitorText('metrics.memoryPercent') },
   { key: 'diskPercent', label: monitorText('metrics.diskPercent') },
   { key: 'netRxBps', label: monitorText('metrics.netReceive'), rate: true },
   { key: 'netTxBps', label: monitorText('metrics.netTransmit'), rate: true },
-]
+])
 const blue = '#275bd7', teal = '#087e75', orange = '#bf5b0a', rose = '#bb3674'
-const cpu = {
-  title: monitorText('metrics.cpu'), fillOpacity: 0.4,
+const cpu = computed(() => ({
+  id: 'cpu', title: monitorText('metrics.cpu'), fillOpacity: 0.4,
   series: [{ key: 'cpuPercent', label: monitorText('metrics.usage'), color: blue }],
   tooltipFields: [
     { key: 'cpuPercent', label: monitorText('metrics.totalUsage'), color: blue },
@@ -30,33 +30,33 @@ const cpu = {
     { key: 'cpuSystemPercent', label: monitorText('metrics.kernel') },
     { key: 'cpuIowaitPercent', label: monitorText('metrics.ioWait') },
   ],
-}
-const memory = {
-  title: monitorText('metrics.memory'), capacity: ['memoryUsedGiB', 'memoryTotalGiB'], fillOpacity: 0.4,
+}))
+const memory = computed(() => ({
+  id: 'memory', title: monitorText('metrics.memory'), capacity: ['memoryUsedGiB', 'memoryTotalGiB'], fillOpacity: 0.4,
   series: [{ key: 'memoryPercent', label: monitorText('metrics.usage'), color: teal }],
   tooltipFields: [
     { key: 'memoryPercent', label: monitorText('metrics.usage'), color: teal },
     { key: 'memoryCacheGiB', label: monitorText('metrics.cache'), unit: 'GiB' },
     { key: 'swapUsedGiB', totalKey: 'swapTotalGiB', label: monitorText('metrics.swapUsedTotal'), unit: 'GiB' },
   ],
-}
-const network = {
-  title: monitorText('metrics.network'), unit: 'B/s', fillOpacity: 0.2,
+}))
+const network = computed(() => ({
+  id: 'network', title: monitorText('metrics.network'), unit: 'B/s', fillOpacity: 0.2,
   series: [
     { key: 'netRxBps', label: monitorText('metrics.receive'), color: teal },
     { key: 'netTxBps', label: monitorText('metrics.transmit'), color: rose },
   ],
-}
+}))
 const diskOptions = [
-  { id: 'throughput', label: monitorText('metrics.throughput'), unit: 'B/s', keys: ['diskReadBps', 'diskWriteBps'] },
-  { id: 'latency', label: monitorText('metrics.latency'), unit: 'ms', keys: ['diskReadLatencyMs', 'diskWriteLatencyMs'], emptyText: monitorText('messages.noLatency') },
+  { id: 'throughput', get label() { return monitorText('metrics.throughput') }, unit: 'B/s', keys: ['diskReadBps', 'diskWriteBps'] },
+  { id: 'latency', get label() { return monitorText('metrics.latency') }, unit: 'ms', keys: ['diskReadLatencyMs', 'diskWriteLatencyMs'], get emptyText() { return monitorText('messages.noLatency') } },
 ]
 const hostStatus = {
-  online: { label: monitorText('status.online'), category: 'normal' },
-  offline: { label: monitorText('status.offline'), category: 'abnormal' },
-  unknown: { label: monitorText('status.unknown'), category: 'unknown' },
-  unmapped: { label: monitorText('status.unmapped'), category: 'unmapped' },
-  readFailed: { label: monitorText('status.readFailed'), category: 'read-failed' },
+  online: { get label() { return monitorText('status.online') }, category: 'normal' },
+  offline: { get label() { return monitorText('status.offline') }, category: 'abnormal' },
+  unknown: { get label() { return monitorText('status.unknown') }, category: 'unknown' },
+  unmapped: { get label() { return monitorText('status.unmapped') }, category: 'unmapped' },
+  readFailed: { get label() { return monitorText('status.readFailed') }, category: 'read-failed' },
 }
 const groupByPrefix = { algorithm: 'algorithm', database: 'storage', postgresql: 'storage', minio: 'storage' }
 
@@ -66,6 +66,8 @@ const directory = shallowRef(null)
 const selectedHostId = ref(null)
 const highlightedStatus = ref('all')
 const directoryCollapsed = ref(false)
+const fadeDirectoryIn = ref(false)
+let hostAtCollapse = null
 const multipleHosts = computed(() => (directory.value?.length ?? 0) > 1)
 const directoryToggleLabel = computed(() => monitorText(directoryCollapsed.value ? 'actions.expandDirectory' : 'actions.collapseDirectory'))
 const roster = ref(null)
@@ -74,22 +76,18 @@ const rangeId = ref(DEFAULT_HOST_RESOURCE_RANGE)
 const range = computed(() => HOST_RESOURCE_RANGES[rangeId.value])
 const diskModes = reactive(new Map())
 const diskMode = computed(() => diskModes.get(selectedHostId.value) ?? diskOptions[0])
-const metrics = computed(() => [cpu, memory, {
-  title: monitorText('metrics.disk'), capacity: ['diskUsedGiB', 'diskTotalGiB'], fillOpacity: 0.3,
+const metrics = computed(() => [cpu.value, memory.value, {
+  id: 'disk', title: monitorText('metrics.disk'), capacity: ['diskUsedGiB', 'diskTotalGiB'], fillOpacity: 0.3,
   unit: diskMode.value.unit, emptyText: diskMode.value.emptyText,
   series: [
     { key: diskMode.value.keys[0], label: monitorText('metrics.read'), color: blue },
     { key: diskMode.value.keys[1], label: monitorText('metrics.write'), color: orange },
   ],
-}, network])
+}, network.value])
 
 const resources = shallowReactive(new Map())
 const loadFailed = ref(false)
 const loading = ref(false)
-const pageFeedback = computed(() => {
-  if (loadFailed.value) return monitorText('messages.hostsFailed')
-  return directory.value ? '' : monitorText('messages.loading')
-})
 const hosts = computed(() => (directory.value ?? []).map(host => {
   const resource = resources.get(host.hostId)
   const status = !host.mapped ? 'unmapped' : resource?.connectionError === true ? 'readFailed' : resource?.connectionStatus
@@ -98,7 +96,7 @@ const hosts = computed(() => (directory.value ?? []).map(host => {
   const group = Object.hasOwn(HOST_RESOURCE_GROUPS, host.group)
     ? host.group : defaultGroup
   return {
-    ...host, group, name: localDisplayName(host.displayName),
+    ...host, group, name: localDisplayName(host.displayName, monitorLocale(), host.hostId),
     status: Object.hasOwn(hostStatus, status) ? hostStatus[status] : hostStatus.unknown,
   }
 }))
@@ -107,13 +105,20 @@ const groups = computed(() => Object.entries(HOST_RESOURCE_GROUPS).map(([id, lab
 })).filter(group => group.hosts.length))
 const summary = computed(() => [
   { key: 'all', label: monitorText('status.all'), count: directory.value ? hosts.value.length : null },
-  ...['normal', 'abnormal', 'unmapped'].map(key => ({
-    key, label: monitorText('status.' + key),
+  ...[hostStatus.online, hostStatus.offline, hostStatus.unmapped].map(({ category: key, label }) => ({
+    key, label,
     count: directory.value ? hosts.value.filter(host => host.status.category === key).length : null,
   })),
 ])
 const failureCount = computed(() => hosts.value.filter(host => host.status.category === 'read-failed').length)
-const failureNote = computed(() => failureCount.value ? monitorText('messages.failedHosts', { count: failureCount.value }) : '')
+const allHostsReadFailed = computed(() => multipleHosts.value && loadFailed.value && failureCount.value === hosts.value.length)
+const failureNote = computed(() => failureCount.value && !allHostsReadFailed.value
+  ? monitorText('messages.failedHosts', { count: failureCount.value }) : '')
+const pageFeedback = computed(() => {
+  if (allHostsReadFailed.value) return monitorText('messages.allHostsReadFailed', { count: failureCount.value })
+  if (loadFailed.value) return monitorText('messages.hostsFailed')
+  return directory.value ? '' : monitorText('messages.loading')
+})
 
 const selectedHost = computed(() => hosts.value.find(host => host.hostId === selectedHostId.value))
 const unknownHost = computed(() => hosts.value.length > 0 && targetId.value !== undefined && !selectedHost.value)
@@ -217,9 +222,13 @@ watch(selectedHostId, id => {
   if (targetId.value === id) revealHost(id)
 })
 
-function toggleDirectory() {
-  directoryCollapsed.value = !directoryCollapsed.value
-  if (!directoryCollapsed.value) revealHost(selectedHostId.value)
+function toggleDirectory(event) {
+  const opening = directoryCollapsed.value
+  const mouseClick = event.detail > 0 && (!event.pointerType || event.pointerType === 'mouse')
+  fadeDirectoryIn.value = opening && mouseClick
+  directoryCollapsed.value = !opening
+  if (!opening) hostAtCollapse = selectedHostId.value
+  else if (selectedHostId.value !== hostAtCollapse) revealHost(selectedHostId.value)
 }
 
 let request
@@ -294,7 +303,7 @@ onBeforeUnmount(stop)
       <div v-if="multipleHosts" class="host-directory-clip">
         <aside id="host-directory" class="host-directory monitor-panel" :inert="directoryCollapsed"
           :aria-label="monitorText('accessibility.directory')">
-          <div ref="roster" class="host-roster monitor-panel-body">
+          <div ref="roster" class="host-roster monitor-panel-body" :class="{ 'fade-in': fadeDirectoryIn }">
             <section v-for="group in groups" :key="group.id" class="host-group" :aria-label="group.label">
               <ul>
                 <li v-for="host in group.hosts" :key="host.hostId" :data-host-id="host.hostId">
@@ -334,10 +343,10 @@ onBeforeUnmount(stop)
               </div>
             </dl>
             <div class="metric-grid" :aria-label="monitorText('accessibility.hostCharts', { range: range.label })">
-              <HostMetricChart v-for="metric in metrics" :key="selectedHostId + ':' + rangeId + ':' + metric.title" v-bind="metric"
+              <HostMetricChart v-for="metric in metrics" :key="selectedHostId + ':' + rangeId + ':' + metric.id" v-bind="metric"
                 :sample="sample" :history="trend?.history ?? []" :window-end="chartWindowEnd" :range="range"
                 :empty-text="trendMessage || metric.emptyText">
-                <template v-if="metric.title === monitorText('metrics.disk')" #controls>
+                <template v-if="metric.id === 'disk'" #controls>
                   <div class="disk-modes" role="group" :aria-label="monitorText('accessibility.diskModes')">
                     <button v-for="option in diskOptions" :key="option.id" type="button"
                       :aria-pressed="diskMode.id === option.id" @click="diskModes.set(selectedHostId, option)">{{ option.label }}</button>
@@ -356,8 +365,17 @@ onBeforeUnmount(stop)
 </template>
 
 <style scoped>
+.host-resources :deep(.monitor-retry) {
+  padding: 4px 8px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  background: #fff;
+}
+.host-resources :deep(.monitor-retry:hover:enabled) {
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-7);
+}
 .host-layout {
-  --directory-duration: 200ms;
   --directory-gap: 16px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -376,18 +394,19 @@ onBeforeUnmount(stop)
 .roster-toggle {
   flex: none;
   width: 36px;
-  min-height: 32px;
   gap: 2px;
   padding: 0;
 }
 .roster-toggle:hover { background: var(--el-color-primary-light-8); }
-.roster-toggle-arrow { transition: transform var(--directory-duration) ease; }
 .roster-toggle[aria-expanded="true"] .roster-toggle-arrow { transform: rotate(180deg); }
 .host-directory-clip { display: grid; min-width: 0; min-height: 0; overflow: clip; }
-.host-directory { visibility: hidden; transition: visibility 0s var(--directory-duration); }
-.has-visible-directory .host-directory { visibility: visible; transition-delay: 0s; }
-.host-roster { padding: 8px; opacity: 0; transition: opacity 110ms ease; }
-.has-visible-directory .host-roster { opacity: 1; transition-delay: 80ms; }
+.host-directory { visibility: hidden; }
+.has-visible-directory .host-directory { visibility: visible; }
+.host-roster { padding: 8px; opacity: 0; }
+.has-visible-directory .host-roster { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .host-roster.fade-in { transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+}
 .host-group + .host-group { margin-top: 12px; }
 .host-group ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .host-row {
@@ -447,7 +466,6 @@ onBeforeUnmount(stop)
     grid-template-columns: 0px minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     column-gap: 0px;
-    transition: grid-template-columns var(--directory-duration) ease, column-gap var(--directory-duration) ease;
   }
   .host-layout.has-visible-directory { grid-template-columns: var(--directory-width) minmax(0, 1fr); column-gap: var(--directory-gap); }
   .host-directory-clip { grid-template-rows: minmax(0, 1fr); }
@@ -459,7 +477,6 @@ onBeforeUnmount(stop)
   .host-directory-clip {
     grid-template-rows: minmax(0, 0fr);
     margin-block-end: 0px;
-    transition: grid-template-rows var(--directory-duration) ease, margin-block-end var(--directory-duration) ease;
   }
   .has-visible-directory .host-directory-clip { grid-template-rows: minmax(0, 1fr); margin-block-end: var(--directory-gap); }
   .metric-grid { grid-template-columns: minmax(0, 1fr); }
@@ -476,6 +493,6 @@ onBeforeUnmount(stop)
   .host-readings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .host-layout.has-directory, .host-directory-clip, .host-directory, .host-roster, .roster-toggle-arrow { transition: none; }
+  .host-layout, .host-directory-clip, .host-directory, .host-roster, .roster-toggle-arrow { transition: none; }
 }
 </style>

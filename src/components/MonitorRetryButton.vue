@@ -8,20 +8,22 @@ defineEmits(['retry'])
 
 <template>
   <button type="button" class="monitor-retry" :disabled="loading" :aria-busy="loading" @click="$emit('retry')">
-    <UiIcon name="refresh" :size="14" />
-    <span>{{ monitorText(loading ? 'messages.retrying' : 'messages.retry') }}</span>
+    <span v-for="message in ['retry', 'retrying']" :key="message" class="retry-content"
+      :class="{ 'is-hidden': loading !== (message === 'retrying') }">
+      <UiIcon name="refresh" :size="14" />
+      <span>{{ monitorText('messages.' + message) }}</span>
+    </span>
   </button>
 </template>
 
 <style scoped>
 .monitor-retry {
-  display: inline-flex;
+  display: inline-grid;
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   min-width: 86px;
-  min-height: 24px;
+  min-height: var(--abis-monitor-control-height);
   padding: 2px 8px;
   border: 0;
   border-radius: 4px;
@@ -34,4 +36,6 @@ defineEmits(['retry'])
 }
 .monitor-retry:hover:enabled { background: var(--el-color-primary-light-8); }
 .monitor-retry:disabled { cursor: default; color: var(--abis-muted); }
+.retry-content { display: flex; grid-area: 1 / 1; align-items: center; justify-content: center; gap: 4px; }
+.retry-content.is-hidden { visibility: hidden; }
 </style>

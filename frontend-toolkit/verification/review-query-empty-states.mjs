@@ -10,7 +10,7 @@ page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if 
 const button = name => page.getByRole('button', { name, exact: true })
 const loaded = () => page.waitForFunction(() => !document.querySelector('.el-loading-mask,.el-button.is-loading'))
 const pass = text => { checks.push(text); console.log('PASS', text) }
-const pages = [['申请人列表','applicants','输入完整申请人 ID','U001'], ['日志查询','logs','输入完整业务请求 ID','REQ-00000016'], ['审计查询','audits','输入完整账号','ops.zhang']]
+const pages = [['申请人列表','applicants','输入完整申请人 ID','U001'], ['日志查询','logs','输入完整业务请求 ID','REQ-00000016'], ['审计查询','audits','输入完整用户名','ops.zhang']]
 async function go(name,path) { await page.getByRole('menuitem',{name,exact:true}).click(); await page.waitForURL(`**/${path}`); await loaded(); await page.evaluate(()=>scrollTo(0,0)) }
 async function padding() { return page.locator('.records-page').evaluate(root => { const card=root.querySelector('.el-card').getBoundingClientRect(), note=root.querySelector('.note').getBoundingClientRect(); return { gap: card.bottom-note.bottom, height: card.height } }) }
 try {

@@ -8,46 +8,46 @@
   "hosts": [
     {
       "hostId": "app-1",
-      "displayName": { "zh-CN": "应用服务器 01", "en-US": "Application Server 01" },
+      "displayName": { "zh-CN": "应用服务器 01", "en-US": "Application Server 01", "fr-FR": "Serveur d’applications 01" },
       "ip": "10.200.51.30",
       "systemId": "8l0ndo3bqdm1c01",
       "services": { "abis-system": "emptech-abis-system", "gateway": "emptech-abis-gateway" },
       "serviceDisplayNames": {
-        "abis-system": { "zh-CN": "ABIS_System 01" },
-        "gateway": { "zh-CN": "ABIS Gateway 01" }
+        "abis-system": { "zh-CN": "ABIS_System 01", "en-US": "ABIS_System 01", "fr-FR": "ABIS_System 01" },
+        "gateway": { "zh-CN": "ABIS Gateway 01", "en-US": "ABIS Gateway 01", "fr-FR": "Passerelle ABIS 01" }
       }
     },
     {
       "hostId": "app-2",
-      "displayName": { "zh-CN": "应用服务器 02", "en-US": "Application Server 02" },
+      "displayName": { "zh-CN": "应用服务器 02", "en-US": "Application Server 02", "fr-FR": "Serveur d’applications 02" },
       "ip": "10.200.51.58",
       "systemId": "5vai1yu2cov1zwv",
       "services": { "abis-system": "emptech-abis-system", "gateway": "emptech-abis-gateway" },
       "serviceDisplayNames": {
-        "abis-system": { "zh-CN": "ABIS_System 02" },
-        "gateway": { "zh-CN": "ABIS Gateway 02" }
+        "abis-system": { "zh-CN": "ABIS_System 02", "en-US": "ABIS_System 02", "fr-FR": "ABIS_System 02" },
+        "gateway": { "zh-CN": "ABIS Gateway 02", "en-US": "ABIS Gateway 02", "fr-FR": "Passerelle ABIS 02" }
       }
     },
     {
       "hostId": "algorithm-vm-1",
-      "displayName": { "zh-CN": "算法服务 VM1", "en-US": "Algorithm Service VM1" },
+      "displayName": { "zh-CN": "算法服务 VM1", "en-US": "Biometric VM 1", "fr-FR": "VM biométrique 1" },
       "ip": "172.17.100.85",
       "systemId": "domm5lu5i2i15sn",
       "services": { "face": "emptech-abis-face", "fingerprint": "emptech-abis-finger" },
       "serviceDisplayNames": {
-        "face": { "zh-CN": "人脸服务 01", "en-US": "Face Service 01" },
-        "fingerprint": { "zh-CN": "指纹服务 01", "en-US": "Fingerprint Service 01" }
+        "face": { "zh-CN": "人脸服务 01", "en-US": "Face Service 01", "fr-FR": "Biométrie faciale 01" },
+        "fingerprint": { "zh-CN": "指纹服务 01", "en-US": "Fingerprint Service 01", "fr-FR": "Service d’empreintes 01" }
       }
     },
     {
       "hostId": "algorithm-vm-2",
-      "displayName": { "zh-CN": "算法服务 VM2", "en-US": "Algorithm Service VM2" },
+      "displayName": { "zh-CN": "算法服务 VM2", "en-US": "Biometric VM 2", "fr-FR": "VM biométrique 2" },
       "ip": "172.17.100.86",
       "systemId": "nsf3ybzh6cdbe4l",
       "services": { "face": "emptech-abis-face", "fingerprint": "emptech-abis-finger" },
       "serviceDisplayNames": {
-        "face": { "zh-CN": "人脸服务 02", "en-US": "Face Service 02" },
-        "fingerprint": { "zh-CN": "指纹服务 02", "en-US": "Fingerprint Service 02" }
+        "face": { "zh-CN": "人脸服务 02", "en-US": "Face Service 02", "fr-FR": "Biométrie faciale 02" },
+        "fingerprint": { "zh-CN": "指纹服务 02", "en-US": "Fingerprint Service 02", "fr-FR": "Service d’empreintes 02" }
       }
     },
     {
@@ -56,7 +56,7 @@
       "ip": "172.17.100.81",
       "systemId": "78vi5utmr68cvbl",
       "services": { "postgresql": "emptech-abis-patroni" },
-      "serviceDisplayNames": { "postgresql": { "zh-CN": "PostgreSQL 01" } }
+      "serviceDisplayNames": { "postgresql": { "zh-CN": "PostgreSQL 01", "en-US": "PostgreSQL 01", "fr-FR": "PostgreSQL 01" } }
     },
     {
       "hostId": "database-vm-2",
@@ -64,7 +64,7 @@
       "ip": "172.17.100.82",
       "systemId": "1ledmyf4kzckdhs",
       "services": { "postgresql": "emptech-abis-patroni" },
-      "serviceDisplayNames": { "postgresql": { "zh-CN": "PostgreSQL 02" } }
+      "serviceDisplayNames": { "postgresql": { "zh-CN": "PostgreSQL 02", "en-US": "PostgreSQL 02", "fr-FR": "PostgreSQL 02" } }
     },
     {
       "hostId": "database-vm-3",
@@ -72,7 +72,7 @@
       "ip": "172.17.100.83",
       "systemId": "c1yvtpzqvzm4epw",
       "services": { "postgresql": "emptech-abis-patroni" },
-      "serviceDisplayNames": { "postgresql": { "zh-CN": "PostgreSQL 03" } }
+      "serviceDisplayNames": { "postgresql": { "zh-CN": "PostgreSQL 03", "en-US": "PostgreSQL 03", "fr-FR": "PostgreSQL 03" } }
     },
     {
       "hostId": "minio-vm",
@@ -80,7 +80,7 @@
       "ip": "172.17.100.25",
       "systemId": "cwmvzwq9mo6bg52",
       "services": { "minio": "emptech-abis-minio" },
-      "serviceDisplayNames": { "minio": { "zh-CN": "MinIO" } }
+      "serviceDisplayNames": { "minio": { "zh-CN": "MinIO", "en-US": "MinIO", "fr-FR": "MinIO" } }
     }
   ]
 }

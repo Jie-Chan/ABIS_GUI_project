@@ -1,0 +1,101 @@
+{
+  "filters": {
+    "keyword": "Keyword",
+    "placeholder": "Search by username or name"
+  },
+  "fields": {
+    "id": "Account ID",
+    "username": "Username",
+    "displayName": "Name",
+    "role": "Role",
+    "enabled": "Status",
+    "createdAt": "Created at",
+    "lastLoginAt": "Last sign-in",
+    "operations": "Actions",
+    "phone": "Phone",
+    "email": "Email",
+    "remark": "Notes"
+  },
+  "status": {
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "unknown": "Unknown",
+    "readOnly": "Read-only"
+  },
+  "actions": {
+    "create": "Create account",
+    "edit": "Edit",
+    "editAccount": "Edit account",
+    "enable": "Enable",
+    "disable": "Disable",
+    "disableAccount": "Disable account",
+    "delete": "Delete",
+    "deleteAccount": "Delete account",
+    "resetPassword": "Reset password",
+    "moreFor": "More actions for {username}"
+  },
+  "form": {
+    "optional": "Optional",
+    "roleLocked": "Your own role and the roles of administrator accounts are locked."
+  },
+  "messages": {
+    "loadFailed": "Could not load accounts.",
+    "queryFailed": "Search failed. Try again.",
+    "noResults": "No matching accounts",
+    "selfDisable": "Your own account cannot be disabled.",
+    "adminDisable": "Administrator accounts cannot be disabled.",
+    "unavailableAction": "Account or permission information is incomplete. This action is unavailable.",
+    "changed": "The account has changed. Close and reopen the form to edit it.",
+    "created": "Account created",
+    "updated": "Account updated",
+    "enabled": "Account enabled",
+    "disabled": "Account disabled",
+    "deleted": "Account deleted",
+    "passwordReset": "Password reset",
+    "actionFailed": "Action failed",
+    "deleteFailed": "Could not delete the account",
+    "resetFailed": "Could not reset the password"
+  },
+  "confirmation": {
+    "save": "Save the account details?",
+    "enable": "Enable account “{username}”?",
+    "enableEffect": "The account holder will be able to sign in.",
+    "disable": "Disable account “{username}”?",
+    "disableEffect": "The account holder will no longer be able to sign in.",
+    "delete": "Delete account “{username}”?",
+    "deleteEffect": "The account will be removed from the list, and the account holder will no longer be able to sign in.",
+    "resetPassword": "Reset the password for “{username}”?",
+    "resetPasswordEffect": "The current password will stop working."
+  },
+  "credential": {
+    "createdTitle": "Account created",
+    "resetTitle": "Password reset",
+    "account": "Account: {username}",
+    "keepSafe": "Copy this password and share it securely with the account holder. The password is shown only in this window.",
+    "password": "Account password",
+    "notReturned": "The operation succeeded, but the server did not return a password. Contact your system administrator for the password."
+  },
+  "errors": {
+    "noPermission": "You do not have permission to manage accounts.",
+    "incomplete": "Enter a username and name, then select a role.",
+    "duplicateUsername": "This username already exists.",
+    "lockedRole": "You cannot change your own role or the role of an administrator.",
+    "lockedStatus": "You cannot disable your own account or an administrator account.",
+    "lockedDelete": "You cannot delete your own account or an administrator account.",
+    "lockedReset": "You cannot reset your own password or an administrator’s password from this page."
+  },
+  "profile": {
+    "details": "Account details",
+    "changePassword": "Change password",
+    "oldPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "savePassword": "Save new password",
+    "loadFailed": "Could not load your profile. Try again.",
+    "confirmChange": "Change your password?",
+    "relogin": "Sign in again after changing your password.",
+    "changed": "Password changed. Sign in again.",
+    "passwordsRequired": "Enter your current and new passwords.",
+    "passwordTooShort": "The new password must contain at least 7 characters."
+  }
+}

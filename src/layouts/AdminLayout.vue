@@ -3,28 +3,37 @@ import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { ROLE_LABEL } from '@/constants/roles'
-import { NAV_ITEMS, APP_NAME } from '@/constants/nav'
+import { NAV_ITEMS } from '@/constants/nav'
+import { t } from '@/locales'
 import { monitorText } from '@/locales/monitor'
 import BrandMark from '@/components/BrandMark.vue'
+import ConsoleDropdown from '@/components/ConsoleDropdown.vue'
+import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import UiIcon from '@/components/UiIcon.vue'
 import ProfileDialog from '@/components/ProfileDialog.vue'
+import AccountWatermark from '@/components/AccountWatermark.vue'
 import { buildConfirmationMessage } from '@/utils/confirmation'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-const title = APP_NAME
-const logoutLabel = '退出登录'
+const title = computed(() => t('common.pageTitle.consoleName'))
+const navText = (key, variables) => t(`common.navigation.${key}`, variables)
 const profileVisible = ref(false)
+const accountTriggerRef = ref(null)
 
 function handleAccountCommand(command) {
   if (command === 'profile') profileVisible.value = true
   else if (command === 'logout') handleLogout()
 }
 
+function restoreAccountMenuFocus() {
+  if (auth.isLoggedIn) accountTriggerRef.value?.focus({ preventScroll: true })
+}
+
 const navItems = computed(() => NAV_ITEMS.filter((item) => auth.hasPermission(item.permission)))
+const navigationPopperOptions = { modifiers: [{ name: 'offset', options: { offset: [0, 6] } }] }
 const monitorPages = new Set(['monitor', 'host-resources'])
 const monitorNavItems = computed(() => navItems.value.filter(item => monitorPages.has(item.name)))
 const isMonitorPage = computed(() => monitorPages.has(route.name))
@@ -34,9 +43,10 @@ const settingsNavItems = computed(() => navItems.value.filter((item) => settings
 const isSettingsPage = computed(() => settingsPages.has(route.name))
 const isRecordsWorkspace = computed(() => isMonitorPage.value || ['applicants', 'logs', 'audits', 'accounts'].includes(route.name))
 
-const currentTitle = computed(() => route.meta.title || '')
-const roleLabel = computed(() => ROLE_LABEL[auth.role] || '角色未识别')
+const currentTitle = computed(() => navItems.value.find(item => item.name === route.name)?.label ?? route.meta.title ?? '')
+const roleLabel = computed(() => t(`audits.roles.${auth.role}`, {}, navText('roleUnknown')))
 const displayName = computed(() => auth.account?.displayName || auth.account?.username || '')
+const accountTitle = computed(() => navText('accountTitle', { name: displayName.value, role: roleLabel.value }))
 
 const headerRef = ref(null)
 const messageOffset = ref(88)
@@ -53,12 +63,12 @@ onUnmounted(() => headerObserver?.disconnect())
 
 async function handleLogout() {
   try {
-    await ElMessageBox.confirm(buildConfirmationMessage('确认退出登录？'), '提示', { type: 'warning' })
+    await ElMessageBox.confirm(buildConfirmationMessage(navText('logoutConfirm')), navText('logoutTitle'), { type: 'warning' })
   } catch {
     return
   }
   try { await auth.logout() }
-  catch (e) { ElMessage.warning(`本地已退出，服务端注销未确认：${e.message}`) }
+  catch (e) { ElMessage.warning(navText('logoutWarning', { reason: e.message })) }
   finally { router.push({ name: 'login' }) }
 }
 </script>
@@ -70,8 +80,8 @@ async function handleLogout() {
       <div class="brand" :aria-label="title">
         <BrandMark /><strong>ABIS</strong><span>{{ title.replace(/^ABIS\s*/, '') }}</span>
       </div>
-      <nav class="primary-navigation" aria-label="控制台导航">
-        <el-dropdown v-if="monitorNavItems.length" trigger="click" placement="bottom-start" :show-arrow="false"
+      <nav class="primary-navigation" :aria-label="navText('label')">
+        <ConsoleDropdown v-if="monitorNavItems.length" placement="bottom-start" :show-arrow="false" :popper-options="navigationPopperOptions"
           popper-class="monitor-menu" @command="name => router.push({ name })">
           <button class="settings-trigger monitor-trigger" :class="{ 'is-active': isMonitorPage }" type="button"><UiIcon name="monitor" /><span>{{ monitorText('nav.monitor') }}</span><UiIcon class="settings-chevron" name="arrow" :size="12" /></button>
           <template #dropdown>
@@ -83,15 +93,16 @@ async function handleLogout() {
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
-        </el-dropdown>
+        </ConsoleDropdown>
         <el-menu :default-active="route.name" mode="horizontal" :ellipsis="false" menu-trigger="click" router>
           <el-menu-item v-for="item in primaryNavItems" :key="item.name" :index="item.name" :route="{ name: item.name }">
             <UiIcon :name="item.name" /><span>{{ item.label }}</span>
           </el-menu-item>
         </el-menu>
-        <el-dropdown v-if="settingsNavItems.length" trigger="click" popper-class="settings-menu" @command="(name) => router.push({ name })">
+        <ConsoleDropdown v-if="settingsNavItems.length" placement="bottom-start" :show-arrow="false" :popper-options="navigationPopperOptions"
+          popper-class="settings-menu" @command="(name) => router.push({ name })">
           <button class="settings-trigger settings-nav-trigger" :class="{ 'is-active': isSettingsPage }" type="button">
-            <UiIcon name="settings" /><span class="settings-label">设置</span><span class="more-label">更多</span><span v-if="isSettingsPage" class="nav-section-current">· {{ currentTitle }}</span><UiIcon class="settings-chevron" name="arrow" :size="12" />
+            <UiIcon name="settings" /><span class="settings-label">{{ navText('settings') }}</span><span class="more-label">{{ navText('more') }}</span><span v-if="isSettingsPage" class="nav-section-current">· {{ currentTitle }}</span><UiIcon class="settings-chevron" name="arrow" :size="12" />
           </button>
           <template #dropdown>
             <el-dropdown-menu>
@@ -100,22 +111,23 @@ async function handleLogout() {
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
-        </el-dropdown>
+        </ConsoleDropdown>
       </nav>
       <div class="user">
-        <el-dropdown trigger="click" popper-class="account-menu" @command="handleAccountCommand">
-          <button class="account-trigger" type="button" aria-label="账户菜单" :title="`${displayName}（${roleLabel}）`">
+        <LanguageSwitch class="header-language" />
+        <ConsoleDropdown popper-class="account-menu" @command="handleAccountCommand">
+          <button ref="accountTriggerRef" class="account-trigger" type="button" :aria-label="navText('accountMenu')" :title="accountTitle">
             <span class="avatar" aria-hidden="true">{{ roleLabel.slice(0, 1) }}</span>
-            <span class="user-name" :title="`${displayName}（${roleLabel}）`">{{ displayName }}<span class="user-role"> · {{ roleLabel }}</span></span>
+            <span class="user-name" :title="accountTitle">{{ displayName }}<span class="user-role"> · {{ roleLabel }}</span></span>
             <UiIcon class="account-chevron" name="arrow" :size="12" />
           </button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="profile"><UiIcon name="accounts" :size="18" />个人信息</el-dropdown-item>
-              <el-dropdown-item command="logout" divided><UiIcon name="logout" :size="18" />{{ logoutLabel }}</el-dropdown-item>
+              <el-dropdown-item command="profile"><UiIcon name="accounts" :size="18" />{{ navText('profile') }}</el-dropdown-item>
+              <el-dropdown-item command="logout" divided><UiIcon name="logout" :size="18" />{{ t('audits.actions.logout') }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
-        </el-dropdown>
+        </ConsoleDropdown>
       </div>
     </el-header>
 
@@ -126,11 +138,12 @@ async function handleLogout() {
           <h1>{{ currentTitle }}</h1>
         </div>
       </div>
-      <el-alert v-if="auth.account?.identityPending" title="当前账户角色未识别，仅允许查看数据。" type="info" :closable="false" style="margin-bottom: 12px" />
+      <el-alert v-if="auth.account?.identityPending" :title="navText('readOnlyRole')" type="info" :closable="false" style="margin-bottom: 12px" />
       <router-view />
     </el-main>
   </el-container>
-  <ProfileDialog v-model="profileVisible" />
+  <ProfileDialog v-model="profileVisible" @closed="restoreAccountMenuFocus" />
+  <AccountWatermark />
   </el-config-provider>
 </template>
 
@@ -149,6 +162,12 @@ async function handleLogout() {
 .settings-chevron { transform: rotate(90deg); }
 .more-label,.nav-section-current { display: none; }
 .user { display: flex; align-items: center; justify-self: end; gap: 12px; min-width: 0; max-width: 100%; font-size: 12px; white-space: nowrap; }
+.header-language {
+  --language-trigger-background: transparent;
+  --language-trigger-border: #435572;
+  --language-trigger-color: #d8e2ef;
+  --language-trigger-hover: #263c58;
+}
 .user :deep(.el-dropdown) { min-width: 0; }
 .account-trigger { display: flex; align-items: center; gap: 10px; min-height: 42px; max-width: min(300px, 100%); padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: #d8e2ef; font-size: 12px; }
 .account-trigger:hover, .account-trigger[aria-expanded="true"] { background: #263c58; }
@@ -183,6 +202,7 @@ async function handleLogout() {
 }
 @media (max-width: 767px) {
   .primary-navigation { justify-content: flex-start; flex-wrap: nowrap; overflow: visible; }
+  .primary-navigation:not(:lang(zh)) { overflow-x: auto; overflow-y: hidden; }
   .primary-navigation :deep(.el-menu-item), .settings-trigger { padding-inline: 8px; gap: 6px; font-size: 14px; }
   .primary-navigation :deep(.ui-icon) { display: none; }
   .primary-navigation :deep(.settings-chevron) { display: inline-block; width: 12px; }

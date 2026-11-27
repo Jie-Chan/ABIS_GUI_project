@@ -1,0 +1,101 @@
+{
+  "filters": {
+    "keyword": "Mot-clé",
+    "placeholder": "Nom d’utilisateur ou nom"
+  },
+  "fields": {
+    "id": "ID du compte",
+    "username": "Nom d’utilisateur",
+    "displayName": "Nom",
+    "role": "Rôle",
+    "enabled": "État",
+    "createdAt": "Date de création",
+    "lastLoginAt": "Dernière connexion",
+    "operations": "Actions",
+    "phone": "Téléphone",
+    "email": "E-mail",
+    "remark": "Remarques"
+  },
+  "status": {
+    "enabled": "Activé",
+    "disabled": "Désactivé",
+    "unknown": "Inconnu",
+    "readOnly": "Lecture seule"
+  },
+  "actions": {
+    "create": "Créer un compte",
+    "edit": "Modifier",
+    "editAccount": "Modifier le compte",
+    "enable": "Activer",
+    "disable": "Désactiver",
+    "disableAccount": "Désactiver le compte",
+    "delete": "Supprimer",
+    "deleteAccount": "Supprimer le compte",
+    "resetPassword": "Réinitialiser le mot de passe",
+    "moreFor": "Plus d’actions pour {username}"
+  },
+  "form": {
+    "optional": "Facultatif",
+    "roleLocked": "Le rôle de votre compte et celui des comptes administrateurs ne peuvent pas être modifiés."
+  },
+  "messages": {
+    "loadFailed": "Impossible de charger la liste des comptes.",
+    "queryFailed": "Échec de la recherche. Réessayez.",
+    "noResults": "Aucun compte correspondant",
+    "selfDisable": "Vous ne pouvez pas désactiver votre propre compte.",
+    "adminDisable": "Un compte administrateur ne peut pas être désactivé.",
+    "unavailableAction": "Les informations du compte ou les autorisations sont incomplètes. Cette action est indisponible.",
+    "changed": "Les informations du compte ont changé. Fermez la fenêtre et rouvrez-la pour modifier le compte.",
+    "created": "Compte créé",
+    "updated": "Compte mis à jour",
+    "enabled": "Compte activé",
+    "disabled": "Compte désactivé",
+    "deleted": "Compte supprimé",
+    "passwordReset": "Mot de passe réinitialisé",
+    "actionFailed": "Échec de l’opération",
+    "deleteFailed": "Échec de la suppression du compte",
+    "resetFailed": "Échec de la réinitialisation du mot de passe"
+  },
+  "confirmation": {
+    "save": "Enregistrer les informations du compte ?",
+    "enable": "Activer le compte « {username} » ?",
+    "enableEffect": "Le titulaire de ce compte pourra se connecter.",
+    "disable": "Désactiver le compte « {username} » ?",
+    "disableEffect": "Le titulaire de ce compte ne pourra plus se connecter.",
+    "delete": "Supprimer le compte « {username} » ?",
+    "deleteEffect": "Le compte sera retiré de la liste et son titulaire ne pourra plus se connecter.",
+    "resetPassword": "Réinitialiser le mot de passe du compte « {username} » ?",
+    "resetPasswordEffect": "Le mot de passe actuel ne sera plus valide."
+  },
+  "credential": {
+    "createdTitle": "Compte créé",
+    "resetTitle": "Mot de passe réinitialisé",
+    "account": "Compte : {username}",
+    "keepSafe": "Conservez ce mot de passe en lieu sûr et transmettez-le au titulaire du compte. Il ne sera plus affiché après la fermeture de cette fenêtre.",
+    "password": "Mot de passe du compte",
+    "notReturned": "L’opération a réussi. Le serveur n’a pas fourni de mot de passe. Contactez l’administrateur système pour l’obtenir."
+  },
+  "errors": {
+    "noPermission": "Vous n’avez pas l’autorisation de gérer les comptes.",
+    "incomplete": "Saisissez le nom d’utilisateur et le nom, puis sélectionnez un rôle.",
+    "duplicateUsername": "Ce nom d’utilisateur existe déjà.",
+    "lockedRole": "Vous ne pouvez pas modifier votre propre rôle ni celui d’un compte administrateur.",
+    "lockedStatus": "Vous ne pouvez pas désactiver votre compte ni un compte administrateur.",
+    "lockedDelete": "Vous ne pouvez pas supprimer votre compte ni un compte administrateur.",
+    "lockedReset": "Vous ne pouvez pas réinitialiser votre mot de passe ni celui d’un compte administrateur."
+  },
+  "profile": {
+    "details": "Informations du compte",
+    "changePassword": "Modifier le mot de passe",
+    "oldPassword": "Mot de passe actuel",
+    "newPassword": "Nouveau mot de passe",
+    "confirmPassword": "Confirmer le nouveau mot de passe",
+    "savePassword": "Enregistrer le nouveau mot de passe",
+    "loadFailed": "Impossible de charger vos informations personnelles. Réessayez.",
+    "confirmChange": "Modifier votre mot de passe ?",
+    "relogin": "Vous devrez vous reconnecter après la modification.",
+    "changed": "Mot de passe modifié. Reconnectez-vous.",
+    "passwordsRequired": "Saisissez le mot de passe actuel et le nouveau mot de passe.",
+    "passwordTooShort": "Le nouveau mot de passe doit contenir au moins 7 caractères."
+  }
+}

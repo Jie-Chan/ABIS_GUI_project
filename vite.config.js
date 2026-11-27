@@ -2,9 +2,10 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { elementPlusDateRangeTimeFix } from './server/elementPlusDateRange.js'
+import { wsqSampleBoundsFix } from './server/wsqSampleBounds.js'
 
 export default defineConfig(async ({ command, mode }) => {
-  const plugins = [vue(), elementPlusDateRangeTimeFix()]
+  const plugins = [vue(), elementPlusDateRangeTimeFix(), wsqSampleBoundsFix()]
   const useMock = mode !== 'integration' && loadEnv(mode, process.cwd(), 'VITE_USE_MOCK').VITE_USE_MOCK !== 'false'
   let abisTarget
   if (command === 'serve' && mode === 'integration') {
@@ -24,7 +25,8 @@ export default defineConfig(async ({ command, mode }) => {
   }
   return {
     plugins,
-    optimizeDeps: { rolldownOptions: { plugins: [elementPlusDateRangeTimeFix()] } },
+    optimizeDeps: { rolldownOptions: { plugins: [elementPlusDateRangeTimeFix(), wsqSampleBoundsFix()] } },
+    worker: { plugins: () => [wsqSampleBoundsFix()] },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

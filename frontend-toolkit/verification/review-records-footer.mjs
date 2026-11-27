@@ -1,14 +1,16 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import { stubHealth } from './host-overview-fixture.mjs'
 const base = new URL(process.env.ABIS_PREVIEW_URL || 'http://127.0.0.1:5186').origin
 assert.match(await (await fetch(`${base}/src/api/index.js`)).text(), /"VITE_USE_MOCK": "true"/)
 const out='./qa-output/records-spacing-1854';await fs.mkdir(out,{recursive:true})
 const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1422,height:804},locale:'zh-CN',timezoneId:'Asia/Shanghai',reducedMotion:'reduce'})
+const healthEndpoint = await stubHealth(page, base)
 page.setDefaultTimeout(10000)
 const checks=[],positions=[],errors=[],backendRequests=[]
 page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')errors.push(message.text())})
-page.on('request',request=>{const url=new URL(request.url());if(['xhr','fetch'].includes(request.resourceType())&&(url.origin!==base||/^\/(admin-api|abis-admin)(\/|$)/.test(url.pathname)))backendRequests.push(request.url())})
+page.on('request',request=>{const url=new URL(request.url());if(['xhr','fetch'].includes(request.resourceType())&&url.origin + url.pathname !== healthEndpoint && (url.origin!==base||/^\/(admin-api|abis-admin)(\/|$)/.test(url.pathname)))backendRequests.push(request.url())})
 const pass=text=>{checks.push(text);console.log('PASS',text)},button=name=>page.getByRole('button',{name,exact:true})
 const loaded=()=>page.waitForFunction(()=>!document.querySelector('.el-loading-mask,.el-button.is-loading'))
 const paint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))))
@@ -53,7 +55,7 @@ try{
    positions.push({path,width,height,...initial});await page.screenshot({path:`${out}/${path.slice(1)}-${width}.png`})
    if(width>=624){
     const stable=async action=>{await loaded();await paint();const current=await geometry(path,width,height);assert.ok(Math.abs(current.panel-initial.panel)<1&&Math.abs(current.head-initial.head)<1,`${path}/${width} ${action} moved filters or header`);positions.push({path,width,height,action,...current})}
-    const placeholder=path==='/applicants'?'输入完整申请人 ID':path==='/logs'?'输入完整业务请求 ID':'输入完整账号',value=path==='/applicants'?'U001':path==='/logs'?'REQ-00000014':'ops.zhang'
+    const placeholder=path==='/applicants'?'输入完整申请人 ID':path==='/logs'?'输入完整业务请求 ID':'输入完整用户名',value=path==='/applicants'?'U001':path==='/logs'?'REQ-00000014':'ops.zhang'
     await page.getByPlaceholder(placeholder).fill(value);await button('查询').click();await stable('query');assert.ok(await total()>0)
     await button('重置').click();await stable('reset')
     if(path==='/applicants'){await table().locator('th').filter({hasText:'首次注册'}).click();await stable('sort')}
@@ -77,10 +79,10 @@ try{
  for(const[id,count]of[['U001',1],['NOT-FOUND-ID',0]]){await page.getByPlaceholder('输入完整申请人 ID').fill(id);await button('查询').click();await loaded();await paint();assert.equal(await total(),count);assert.ok(Math.abs(await padding()-normalPadding)<1);assert.ok((await page.locator('.records-page .el-card').boundingBox()).height<manyHeight);await geometry('/applicants',1422,804)}
  await button('重置').click();await loaded();pass('sorting, size changes, pagination, zero/few queries and reset preserve header position, unique totals and consistent bottom padding')
 
- await go('/logs');await select('.log-api-filter .el-select','1:N查重');await button('查询').click();await loaded();await select('.records-footer .el-select','10 条/页');await loaded();await footer().locator('.btn-next').click();await loaded();assert.equal(await total(),12)
+ await go('/logs');await button('更多筛选').click();await select('.log-api-filter .el-select','1:N查重');await button('查询').click();await loaded();await select('.records-footer .el-select','10 条/页');await loaded();await footer().locator('.btn-next').click();await loaded();assert.equal(await total(),12)
  await page.getByPlaceholder('输入完整申请人 ID').fill('U001');const before=await download();assert.equal(csvCount(before),12);assert.ok(before.trim().split(/\r?\n/).slice(1).every(line=>/^"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}"/.test(line)))
  await button('查询').click();await loaded();assert.equal(await total(),2);assert.equal(csvCount(await download()),2);await button('重置').click();await loaded();pass('bottom log export retains applied queries across draft editing and pagination and exports all matching rows with milliseconds')
- await go('/audits');await page.getByPlaceholder('输入完整账号').fill('ops.zhang');await select('.audits-filters .el-select >> nth=0','登录');await button('查询').click();await loaded();const auditTotal=await total();await page.getByPlaceholder('输入完整账号').fill('admin');const previous=await download();assert.equal(csvCount(previous),auditTotal);assert.ok(previous.trim().split(/\r?\n/).slice(1).every(row=>row.includes('"ops.zhang"')));await button('查询').click();await loaded();assert.equal(csvCount(await download()),await total());await button('重置').click();await loaded();assert.equal(csvCount(await download()),64);pass('bottom audit export matches the single applied total, preserves draft behavior and covers every result page')
+ await go('/audits');await page.getByPlaceholder('输入完整用户名').fill('ops.zhang');await select('.audits-filters .el-select >> nth=0','登录');await button('查询').click();await loaded();const auditTotal=await total();await page.getByPlaceholder('输入完整用户名').fill('admin');const previous=await download();assert.equal(csvCount(previous),auditTotal);assert.ok(previous.trim().split(/\r?\n/).slice(1).every(row=>row.includes('"ops.zhang"')));await button('查询').click();await loaded();assert.equal(csvCount(await download()),await total());await button('重置').click();await loaded();assert.equal(csvCount(await download()),64);pass('bottom audit export matches the single applied total, preserves draft behavior and covers every result page')
 
  await page.setViewportSize({width:624,height:850});await go('/logs');await button('更多筛选').click();await paint();await geometry('/logs',624,850);await select('.log-publication-filter .el-select','待发布');await button('查询').click();await loaded();assert.equal(await total(),1);await button('收起筛选（1）').click();await paint();await geometry('/logs',624,850);assert.equal(csvCount(await download()),1)
  await button('选择时间范围').click();const panel=page.locator('.single-month-range').filter({visible:true});assert.equal(await panel.locator('.el-calendar').count(),1);await panel.getByRole('button',{name:'清空',exact:true}).click();await button('重置').click();await loaded();pass('expanded/collapsed mobile filters recalculate available table space and keep bottom export, pagination and date selection usable')

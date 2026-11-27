@@ -94,7 +94,9 @@ try{
  await snap('01-login')
  await noOverflow('login desktop')
  await page.getByRole('button',{name:'登录',exact:true}).click()
- await page.getByText('请输入用户名与密码',{exact:true}).waitFor()
+ await page.locator('#login-username-error').getByText('请输入用户名',{exact:true}).waitFor()
+ await page.locator('#login-password-error').getByText('请输入密码',{exact:true}).waitFor()
+ await page.locator('#login-username:focus').waitFor()
  pass('login required-field validation')
  await page.locator('.login-content input').nth(0).fill('admin')
  await page.locator('.login-content input').nth(1).fill('invalid')
@@ -128,13 +130,13 @@ try{
  await nav('账户管理','accounts')
  assert.ok(await page.locator('.primary-navigation .settings-trigger.is-active').count())
  const headers=await page.locator('.el-table__header th .cell').allTextContents()
- assert.deepEqual(headers.map(t=>t.trim()),['账户 ID','用户名','角色','启用状态','创建时间','更新时间','最近登录时间','操作'])
+ assert.deepEqual(headers.map(t=>t.trim()),['账户 ID','用户名','姓名','角色','启用状态','创建时间','最近登录时间','操作'])
  const first=page.locator('.el-table__row').first()
  assert.equal((await first.locator('td').nth(0).innerText()).trim(),'1')
- assert.equal((await first.locator('td').nth(2).innerText()).trim(),'管理员')
- assert.equal((await first.locator('td').nth(4).innerText()).trim(),'2026-08-01 09:12:00')
- assert.equal((await first.locator('td').nth(5).innerText()).trim(),'—')
- pass('account columns Chinese and ordered; roles translated; legacy creation date and missing update date displayed correctly')
+ assert.equal((await first.locator('td').nth(3).innerText()).trim(),'管理员')
+ assert.equal((await first.locator('td').nth(5).innerText()).trim(),'2026-08-01 09:12:00')
+ assert.equal((await first.locator('td').nth(6).innerText()).trim(),'2026-09-14 08:31:22')
+ pass('account columns show creation and last login, with translated roles')
  await snap('03-accounts')
  await settings.click();await page.getByRole('menuitem',{name:'账户管理',exact:true}).waitFor()
  await snap('04-settings-open')
@@ -149,10 +151,11 @@ try{
    }
  })
  await page.getByRole('button',{name:'查询',exact:true}).click();await waitLoaded()
- assert.equal((await first.locator('td').nth(4).innerText()).trim(),'2026-10-01 01:02:03')
- assert.equal((await first.locator('td').nth(5).innerText()).trim(),'2026-10-27 04:05:06')
+ assert.equal((await first.locator('td').nth(5).innerText()).trim(),'2026-10-01 01:02:03')
+ assert.equal((await first.locator('td').nth(6).innerText()).trim(),'2026-09-14 08:31:22')
+ assert.ok(!(await first.innerText()).includes('2026-10-27 04:05:06'))
  await page.evaluate(async()=>{(await import('/src/api/index.js')).default.listAccounts=window.originalListAccounts})
- pass('createAt takes precedence over createdAt and updateAt displays when present')
+ pass('legacy createAt is displayed and updateAt is omitted from the account table')
  await page.getByPlaceholder('搜索用户名或姓名',{exact:true}).fill('ops.zhang')
  await page.getByRole('button',{name:'查询',exact:true}).click();await waitLoaded()
  assert.equal(await page.locator('.el-table__row').count(),1)
@@ -166,7 +169,12 @@ try{
      assert.equal(await page.locator('.confirmation-details p').count(),1)
      await snap('confirmation-disable')
    }
-   await cancel()
+   const box=page.locator('.el-message-box')
+   const decision=action==='重置密码'?action:`${action}账户`
+   assert.equal(await box.getByRole('button',{name:decision,exact:true}).count(),1)
+   assert.ok(await box.getByRole('button',{name:'取消',exact:true}).evaluate(node=>node===document.activeElement))
+   await page.keyboard.press('Enter')
+   await box.waitFor({state:'hidden'})
  }
  assert.ok(await page.getByText('启用',{exact:true}).isVisible())
  assert.equal(await page.locator('.el-table__row').count(),1)
@@ -191,9 +199,9 @@ try{
  pass('creation/edit validation, confirmations and Mock writes work')
  await page.getByRole('button',{name:'更多：ui.v2',exact:true}).click()
  await page.getByRole('menuitem',{name:'删除',exact:true}).click()
- await page.locator('.el-message-box').getByRole('button',{name:'删除',exact:true}).click()
+ await page.locator('.el-message-box').getByRole('button',{name:'删除账户',exact:true}).click()
  await page.getByText('账户已删除',{exact:true}).waitFor()
- await nav('匹配阈值配置','threshold')
+ await nav('阈值配置','threshold')
  const originThresholds=await page.evaluate(async()=>(await import('/src/api/index.js')).default.getThresholds())
  const face=page.locator('.threshold-field input').first()
  assert.ok(await page.getByRole('button',{name:'保存修改',exact:true}).isDisabled())
@@ -208,8 +216,8 @@ try{
  const thresholdConfirmation=page.getByRole('dialog',{name:'保存阈值修改？',exact:true})
  await thresholdConfirmation.waitFor()
  assert.deepEqual(await thresholdConfirmation.locator('.confirmation-details p').allTextContents(),[
-   `人脸 1:N 去重相似度阈值：${originThresholds.face} → 60`,
-   `指纹 1:N 去重相似度阈值：${originThresholds.finger} → 60`,
+   `人脸 1:N 查重相似度阈值：${originThresholds.face} → 60`,
+   `指纹 1:N 查重相似度阈值：${originThresholds.finger} → 60`,
  ])
  assert.equal(await thresholdConfirmation.locator('.confirmation-question').count(),0)
  assert.deepEqual((await thresholdConfirmation.locator('.el-message-box__btns button').allTextContents()).map(text=>text.trim()),['取消','保存'])
@@ -223,7 +231,7 @@ try{
  assert.equal(await page.locator('.primary-navigation .settings-trigger.is-active').count(),0)
  await page.getByRole('button',{name:'查看详情',exact:true}).first().click()
  await page.getByRole('dialog',{name:'请求详情'}).waitFor()
- await page.getByRole('dialog',{name:'请求详情'}).getByRole('button',{name:'关闭',exact:true}).click()
+ await page.getByRole('dialog',{name:'请求详情'}).locator('.el-drawer__close-btn').click()
  const logDownload=page.waitForEvent('download')
  await page.getByRole('button',{name:'导出 CSV',exact:true}).click()
  assert.match((await logDownload).suggestedFilename(),/^abis_api_logs.*\.csv$/)
@@ -238,7 +246,7 @@ try{
  pass('audit navigation, detail and export')
  for(const width of [1280,1024,768,390,320]){
    await page.setViewportSize({width,height:900})
-   for(const [name,path] of [['服务状态监控','monitor'],['申请人列表','applicants'],['匹配阈值配置','threshold'],['账户管理','accounts'],['日志查询','logs'],['审计查询','audits']]){
+   for(const [name,path] of [['服务状态监控','monitor'],['申请人列表','applicants'],['阈值配置','threshold'],['账户管理','accounts'],['日志查询','logs'],['审计查询','audits']]){
      await nav(name,path)
      if(path==='monitor')await checkHeader(`header at ${width}px`)
      await noOverflow(`${path} at ${width}px`)
@@ -270,7 +278,7 @@ try{
  await login('ops.zhang','ops123')
  assert.equal(await settings.count(),1)
  assert.equal(await page.locator('.primary-navigation > .el-menu > .el-menu-item').count(),3)
- await nav('匹配阈值配置','threshold')
+ await nav('阈值配置','threshold')
  await page.evaluate(async()=>{await document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/accounts')})
  await page.waitForURL('**/monitor')
  assert.equal(await page.getByRole('menuitem',{name:'账户管理',exact:true}).count(),0)

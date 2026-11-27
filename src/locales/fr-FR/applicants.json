@@ -1,0 +1,83 @@
+{
+  "hands": {
+    "left": "Main gauche",
+    "right": "Main droite"
+  },
+  "fingerPositions": {
+    "left_thumb": { "label": "Pouce gauche", "shortLabel": "Pouce" },
+    "left_index": { "label": "Index gauche", "shortLabel": "Index" },
+    "left_middle": { "label": "Majeur gauche", "shortLabel": "Majeur" },
+    "left_ring": { "label": "Annulaire gauche", "shortLabel": "Annulaire" },
+    "left_little": { "label": "Auriculaire gauche", "shortLabel": "Auriculaire" },
+    "right_thumb": { "label": "Pouce droit", "shortLabel": "Pouce" },
+    "right_index": { "label": "Index droit", "shortLabel": "Index" },
+    "right_middle": { "label": "Majeur droit", "shortLabel": "Majeur" },
+    "right_ring": { "label": "Annulaire droit", "shortLabel": "Annulaire" },
+    "right_little": { "label": "Auriculaire droit", "shortLabel": "Auriculaire" }
+  },
+  "unknownFinger": "Doigt non renseigné",
+  "changeColumns": { "operation": "Type d’action", "effectiveAt": "Date d’effet" },
+  "changeOperations": {
+    "enroll": "Enrôlement",
+    "delete": "Suppression"
+  },
+  "fields": {
+    "userId": "ID demandeur",
+    "enrolledAt": "Premier enrôlement",
+    "updatedAt": "Dernière mise à jour",
+    "operations": "Actions"
+  },
+  "list": {
+    "placeholder": "ID complet du demandeur",
+    "queryFailed": "Impossible de rechercher les demandeurs. Réessayez.",
+    "retryQuery": "Échec de la recherche. Réessayez.",
+    "empty": "Aucun demandeur trouvé"
+  },
+  "detail": {
+    "title": "Détail du demandeur",
+    "loadFailed": "Impossible de charger le dossier du demandeur. Réessayez.",
+    "images": "Images enrôlées",
+    "changes": "Historique des enrôlements",
+    "noChanges": "Aucune modification d’enrôlement enregistrée",
+    "viewLog": "Voir le journal"
+  },
+  "recaptureAcceptance": {
+    "currentScenario": "Scénario actuel : {scenario}",
+    "loadFailed": "Impossible de charger le scénario actuel",
+    "changeFailed": "Impossible de changer de scénario",
+    "invalidScenario": "Scénario de réacquisition inconnu",
+    "restoreDefault": "Rétablir les données par défaut",
+    "viewApplicants": "Voir les demandeurs",
+    "scenarios": {
+      "default": "Données par défaut",
+      "document-original": "Données initiales des trois demandeurs",
+      "document-deleted": "Deux modalités supprimées pour les trois demandeurs",
+      "document-face": "Nouvelles images faciales enrôlées pour les trois demandeurs",
+      "document-complete": "Résultats de réacquisition des trois demandeurs",
+      "original": "Visage et dix empreintes d’origine",
+      "deleted": "Deux modalités supprimées, demandeur retiré de la liste",
+      "face": "Nouvelle image faciale enrôlée, demandeur de nouveau dans la liste",
+      "complete": "Neuf nouvelles empreintes",
+      "failed": "Nouvelle image faciale enrôlée, échec de l’enrôlement des empreintes"
+    }
+  },
+  "image": {
+    "title": "Détail de l’image enrôlée",
+    "view": "Voir l’image enrôlée — {image}",
+    "subject": "Demandeur {id} · {modality}",
+    "withFinger": "{modality} · {finger}",
+    "withStatus": "{image} · {status}",
+    "labelWithStatus": "{label} : {status}",
+    "noEnrollment": "Non enrôlé",
+    "enrolled": "Enrôlé",
+    "loading": "Chargement de l’image…",
+    "unavailable": "Image indisponible",
+    "tenFingers": "Images d’empreintes actuelles",
+    "quality": "Score de qualité",
+    "qualityValue": "Score de qualité : {value}",
+    "qualityMissing": "Score de qualité non renseigné",
+    "notProvided": "Non renseigné",
+    "updatedAt": "Mise à jour de l’image",
+    "fingerPosition": "Doigt"
+  }
+}

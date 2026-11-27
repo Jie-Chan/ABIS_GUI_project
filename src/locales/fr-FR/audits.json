@@ -1,0 +1,48 @@
+{
+  "fields": {
+    "timeRange": "Période",
+    "time": "Horodatage",
+    "operator": "Auteur",
+    "role": "Rôle",
+    "action": "Type d’action",
+    "target": "Objet",
+    "result": "Résultat",
+    "sourceIp": "IP source",
+    "sessionId": "ID de session",
+    "operations": "Actions",
+    "beforeValue": "Valeur précédente",
+    "afterValue": "Nouvelle valeur",
+    "failureCategory": "Type d’échec"
+  },
+  "operatorPlaceholder": "Nom d’utilisateur complet",
+  "detailTitle": "Détail de l’événement d’audit",
+  "queryFailed": "Impossible de charger le journal d’audit",
+  "retryQuery": "Échec de la recherche. Réessayez.",
+  "noRecords": "Aucun résultat",
+  "notRecorded": "Non renseigné",
+  "roles": { "admin": "Administrateur", "operator": "Opérateur" },
+  "thresholdTargets": {
+    "thresholds": "Seuils de correspondance",
+    "face": "Seuil de déduplication faciale 1:N",
+    "finger": "Seuil de déduplication des empreintes 1:N"
+  },
+  "accountChange": "{role} / {status}",
+  "thresholdChange": "Visage : {face}, empreintes : {finger}",
+  "results": { "success": "Réussite", "fail": "Échec" },
+  "actions": {
+    "login": "Connexion",
+    "logout": "Déconnexion",
+    "change password": "Modification du mot de passe",
+    "update matching threshold": "Modification des seuils",
+    "create user": "Création du compte",
+    "update user": "Modification du compte",
+    "Enable user": "Activation du compte",
+    "Disable user": "Désactivation du compte",
+    "reset password": "Réinitialisation du mot de passe",
+    "delete user": "Suppression du compte"
+  },
+  "failureCategories": {
+    "account_unavailable": "Compte indisponible",
+    "invalid_credentials": "Identifiants incorrects"
+  }
+}

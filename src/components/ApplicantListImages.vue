@@ -1,36 +1,46 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import EnrollmentImage from '@/components/EnrollmentImage.vue'
-import { FINGER_HANDS, FINGER_POSITIONS, fingerLabel } from '@/constants/applicant'
+import { FINGER_HANDS, fingerLabel } from '@/constants/applicant'
 import { latestEnrollmentRecord } from '@/utils/applicant'
 import { t } from '@/locales'
-const props = defineProps({ records: { type: Array, default: () => [] }, feature: { type: String, required: true } })
+import { applicantText } from '@/locales/applicants'
+import { modalityLabel } from '@/locales/logs'
+const props = defineProps({
+  records: { type: Array, default: () => [] },
+  feature: { type: String, required: true },
+  fingerSlots: { type: Array, default: () => [] },
+  fingerPreview: { type: Function, default: record => ({ record }) },
+})
 const failedImages = ref(new Set())
-watch(() => props.records, () => { failedImages.value = new Set() })
-const recordState = record => !record ? '未入库' : !record.imageUrl || failedImages.value.has(record.imageUrl) ? '图像不可用' : '已入库'
+watch([() => props.records, () => props.fingerSlots], () => { failedImages.value = new Set() })
+function recordState(record, loading) {
+  if (loading) return applicantText('image.loading')
+  if (!record) return applicantText('image.noEnrollment')
+  return applicantText(!record.imageUrl || failedImages.value.has(record.imageUrl) ? 'image.unavailable' : 'image.enrolled')
+}
+const emptyLabel = label => applicantText('image.labelWithStatus', { label, status: recordState(null) })
 const face = computed(() => latestEnrollmentRecord(props.records.filter(record => record.feature === 'face')))
 const hands = computed(() => FINGER_HANDS.map(key => ({
   key,
   label: t(`applicants.hands.${key}`),
-  slots: FINGER_POSITIONS.filter(position => position.hand === key).map(position => ({
-    ...position,
-    label: fingerLabel(position.key),
-    record: latestEnrollmentRecord(props.records.filter(record => (
-      record.feature === 'finger' && record.fingerPosition === position.key
-    ))),
+  slots: props.fingerSlots.filter(slot => slot.hand === key).map(slot => ({
+    ...slot,
+    label: fingerLabel(slot.key),
+    ...props.fingerPreview(slot.record),
   })),
 })))
 </script>
 <template>
   <div v-if="feature === 'face'" class="list-face">
     <EnrollmentImage v-if="face" :record="face" :show-quality="false" :interactive="false" @unavailable="url => failedImages.add(url)" />
-    <span v-else class="face-placeholder" role="img" aria-label="人脸：未入库">—</span>
+    <span v-else class="face-placeholder" role="img" :aria-label="emptyLabel(modalityLabel('face'))">—</span>
   </div>
-  <div v-else class="finger-group"><div class="list-fingers" aria-label="当前有效十指图像">
+  <div v-else class="finger-group"><div class="list-fingers" :aria-label="applicantText('image.tenFingers')">
     <div v-for="hand in hands" :key="hand.key" class="hand-strip" :aria-label="hand.label">
-      <div v-for="slot in hand.slots" :key="slot.key" class="list-finger" :data-finger="slot.key" :title="`${slot.label} · ${recordState(slot.record)}`">
-        <EnrollmentImage v-if="slot.record" :record="slot.record" :show-quality="false" :interactive="false" @unavailable="url => failedImages.add(url)" />
-        <span v-else class="finger-placeholder" :aria-label="`${slot.label}：未入库`">—</span>
+      <div v-for="slot in hand.slots" :key="slot.key" class="list-finger" :data-finger="slot.key" :title="`${slot.label} · ${recordState(slot.record, slot.loading)}`">
+        <EnrollmentImage v-if="slot.record" :record="slot.record" :loading="slot.loading" :show-quality="false" :interactive="false" @unavailable="url => failedImages.add(url)" />
+        <span v-else class="finger-placeholder" :aria-label="emptyLabel(slot.label)">—</span>
       </div>
     </div>
   </div></div>

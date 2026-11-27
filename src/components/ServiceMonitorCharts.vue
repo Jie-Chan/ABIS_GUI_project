@@ -7,11 +7,18 @@ const props = defineProps({
   instances: { type: Array, required: true },
   trend: { type: Object, default: null },
   range: { type: Object, required: true },
+  loading: Boolean,
 })
 const colors = ['#275bd7', '#087e75', '#bf5b0a', '#bb3674', '#6950b4', '#277493', '#925639', '#4f7d23']
-const windowEnd = computed(() => Date.parse(props.trend?.windowEnd) || Date.now())
+const emptyText = computed(() => monitorText(props.loading ? 'messages.loadingTrend' : 'messages.noWindowData'))
+// 等待新范围时保留原来的轴和图例尺寸，绘图区暂时显示加载提示。
+const chartData = computed(previous => props.loading && previous ? previous : {
+  range: props.range,
+  trend: props.trend,
+  windowEnd: Date.parse(props.trend?.windowEnd) || Date.now(),
+})
 const sources = computed(() => {
-  const histories = new Map((props.trend?.history ?? []).map(entry => [entry.hostId, entry.points]))
+  const histories = new Map((chartData.value.trend?.history ?? []).map(entry => [entry.hostId, entry.points]))
   return props.instances.map((instance, index) => ({
     series: { key: `instance-${index}`, label: instance.name, color: colors[index % colors.length] },
     points: histories.get(instance.hostId) ?? [],
@@ -49,10 +56,10 @@ const charts = computed(() => {
 </script>
 
 <template>
-  <div class="service-trends" :aria-label="monitorText('accessibility.serviceCharts', { range: range.label })">
-    <HostMetricChart v-for="chart in charts" :key="chart.title" v-bind="chart" :series="series"
-      :window-end="windowEnd" :range="range" independent-series :show-current="false"
-      :fill-opacity="0.22" :empty-text="monitorText('messages.noWindowData')" />
+  <div class="service-trends" role="group" :aria-label="monitorText('accessibility.serviceCharts', { range: range.label })" :aria-busy="loading">
+    <HostMetricChart v-for="chart in charts" :key="chartData.range.durationMs + ':' + chart.title" v-bind="chart" :series="series"
+      :window-end="chartData.windowEnd" :range="chartData.range" independent-series :show-current="false"
+      :fill-opacity="0.22" :loading="loading" :empty-text="emptyText" />
   </div>
 </template>
 

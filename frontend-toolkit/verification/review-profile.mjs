@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import { stubHealth } from './host-overview-fixture.mjs'
 
 const base = new URL(process.env.ABIS_PREVIEW_URL || 'http://127.0.0.1:5186').origin
 const out = process.env.ABIS_QA_OUTPUT_DIR || './qa-output/profile'
@@ -10,6 +11,7 @@ assert.doesNotMatch(source, /createHybrid/)
 await fs.mkdir(out, { recursive: true })
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, locale: 'zh-CN', reducedMotion: 'reduce' })
+const healthEndpoint = await stubHealth(page, base)
 page.setDefaultTimeout(10000)
 const checks = [], errors = [], backendRequests = []
 const pass = label => { checks.push(label); console.log('PASS', label) }
@@ -17,7 +19,7 @@ page.on('pageerror', e => errors.push(e.message))
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
 page.on('request', request => {
   const url = new URL(request.url())
-  if (['fetch', 'xhr'].includes(request.resourceType()) && (url.origin !== base || /^\/(admin-api|abis-admin)(\/|$)/.test(url.pathname))) backendRequests.push(request.url())
+  if (['fetch', 'xhr'].includes(request.resourceType()) && url.origin + url.pathname !== healthEndpoint && (url.origin !== base || /^\/(admin-api|abis-admin)(\/|$)/.test(url.pathname))) backendRequests.push(request.url())
 })
 const login = async (username, password) => {
   await page.locator('.login-content input').nth(0).fill(username)
@@ -37,6 +39,7 @@ const openProfile = async () => {
 const closeProfile = async () => {
   await dialog.getByRole('button', { name: '关闭', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
+  await trigger.and(page.locator(':focus')).waitFor()
 }
 const fillPassword = async (oldPassword, newPassword, confirmation = newPassword) => {
   await dialog.getByRole('tab', { name: '修改密码', exact: true }).click()
@@ -45,7 +48,7 @@ const fillPassword = async (oldPassword, newPassword, confirmation = newPassword
   await dialog.getByPlaceholder('请再次输入新密码', { exact: true }).fill(confirmation)
 }
 const save = () => dialog.getByRole('button', { name: '保存新密码', exact: true })
-const noOverflow = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1))
+const noOverflow = () => page.waitForFunction(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)
 
 try {
   await page.goto(`${base}/login`)
@@ -94,7 +97,11 @@ try {
   assert.equal(await dialog.getByRole('tab', { name: '基本资料' }).getAttribute('aria-selected'), 'true')
   assert.equal(await save().count(), 0)
   assert.match(await dialog.locator('.profile-details').innerText(), /系统管理员/)
+  const detailsSize = await dialog.boundingBox()
   await dialog.getByRole('tab', { name: '修改密码', exact: true }).click()
+  const passwordSize = await dialog.boundingBox()
+  assert.equal(passwordSize.width, detailsSize.width)
+  assert.equal(passwordSize.height, detailsSize.height)
   assert.equal(await dialog.locator('input[type="password"]').count(), 3)
   pass('personal information is read-only and all three password fields are masked')
   await page.screenshot({ path: `${out}/03-profile.png`, fullPage: true })
@@ -110,12 +117,14 @@ try {
   await fillPassword('admin123', 'abis-preview-next', 'different')
   await save().click()
   await dialog.getByText('两次输入的新密码不一致', { exact: true }).waitFor()
+  await dialog.getByPlaceholder('请再次输入新密码', { exact: true }).and(dialog.locator('input:focus')).waitFor()
   assert.equal(await page.evaluate(() => window.passwordCalls.length), 0)
   pass('mismatched confirmation is rejected without an API call')
   await fillPassword('wrong-password', 'abis-preview-next')
   await save().click()
   await page.locator('.el-message-box').getByRole('button', { name: '确定', exact: true }).click()
-  await dialog.getByText('原密码不正确', { exact: true }).waitFor()
+  await dialog.locator('#old-password-error').getByText('原密码有误', { exact: true }).waitFor()
+  await dialog.getByPlaceholder('请输入原密码', { exact: true }).and(dialog.locator('input:focus')).waitFor()
   assert.ok(await dialog.isVisible())
   assert.equal(await page.evaluate(() => window.passwordCalls.length), 1)
   pass('wrong current password stays in the dialog and reports an actionable error')

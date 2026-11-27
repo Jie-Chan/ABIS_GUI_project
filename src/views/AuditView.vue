@@ -4,12 +4,18 @@ import QueryPanel from '@/components/QueryPanel.vue'
 import RecordsFooter from '@/components/RecordsFooter.vue'
 import { computed, ref, onMounted, watch, nextTick } from 'vue'
 import QueryDateRange from '@/components/QueryDateRange.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { useAppliedQuery } from '@/composables/useAppliedQuery'
 import { useNavigationStore } from '@/stores/navigation'
 import { ElMessage } from 'element-plus'
 import api from '@/api'
 import { downloadBlob, timestampedName } from '@/utils/csv'
-import { AUDIT_ACTION, AUDIT_ACTIONS, AUDIT_RESULT, AUDIT_RESULTS, normalizeAuditAction, normalizeAuditResult, normalizeAuditFailure } from '@/constants/audit'
+import { describeQueryFilters } from '@/utils/queryFilters'
+import {
+  AUDIT_ACTION, AUDIT_ACTIONS, AUDIT_RESULT, AUDIT_RESULTS, normalizeAuditAction, normalizeAuditResult,
+  normalizeAuditFailure, normalizeAuditRole, normalizeAuditThresholdTarget, normalizeAuditAccountStatus,
+  parseAuditThresholdChange,
+} from '@/constants/audit'
 import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 import { createDisplayDateTimeFormatter } from '@/utils/datetime'
 import { t } from '@/locales'
@@ -27,6 +33,7 @@ function auditRecord(row) {
   return {
     ...row,
     action: normalizeAuditAction(row.action),
+    role: normalizeAuditRole(row.role || row.roleLabel),
     result: normalizeAuditResult(row.result),
     failureCategory: normalizeAuditFailure(row.failureCategory),
   }
@@ -36,8 +43,17 @@ const initialQuery = {
   page: 1, pageSize: navigation.getPageSize('audits', auditListConfig.defaultPageSize),
   operator: '', action: '', result: '', ...auditListConfig.defaultSort,
 }
-const { query, appliedQuery, timeRange, rows, total, loading, error, load, search, resetQuery: resetAppliedQuery, changePage, changePageSize } = useAppliedQuery({
+const { query, appliedQuery, timeRange, rows, total, loading, queryError, load, search, resetQuery: resetAppliedQuery, changePage, changePageSize } = useAppliedQuery({
   initialQuery, fetchPage: params => api.listAudits(params), project: auditRecord, failureMessage: () => auditText('queryFailed'),
+})
+const appliedFilters = computed(() => {
+  const filters = appliedQuery.value
+  if (!filters) return ''
+  return describeQueryFilters(filters, [
+    [field('operator'), filters.operator],
+    [field('action'), filters.action && label('actions', filters.action)],
+    [field('result'), filters.result && label('results', filters.result)],
+  ])
 })
 const { tableRef, tableMaxHeight } = useRecordsTable(rows)
 function resetQuery() { return resetAppliedQuery({ ...initialQuery, pageSize: appliedQuery.value?.pageSize || query.value.pageSize }) }
@@ -78,6 +94,36 @@ function detailValue(value) {
   return value === undefined || value === null || value === '' ? '—' : value
 }
 
+function targetLabel(row) {
+  return row.action === AUDIT_ACTION.UPDATE_THRESHOLD
+    ? label('thresholdTargets', normalizeAuditThresholdTarget(row.target))
+    : detailValue(row.target)
+}
+
+function accountStatusLabel(value) {
+  return t(`accounts.status.${normalizeAuditAccountStatus(value)}`, {}, '')
+}
+
+function changeLabel(row, field) {
+  const value = row[field]
+  if (row.action === AUDIT_ACTION.UPDATE_THRESHOLD) {
+    const thresholds = parseAuditThresholdChange(value)
+    if (thresholds) return t('audits.thresholdChange', thresholds)
+  }
+  if (row.action === AUDIT_ACTION.ENABLE_ACCOUNT || row.action === AUDIT_ACTION.DISABLE_ACCOUNT) {
+    return accountStatusLabel(value) || detailValue(value)
+  }
+  if (row.action === AUDIT_ACTION.CREATE_ACCOUNT && typeof value === 'string') {
+    const parts = value.split(' / ')
+    if (parts.length === 2) {
+      const role = t(`audits.roles.${normalizeAuditRole(parts[0])}`, {}, '')
+      const status = accountStatusLabel(parts[1])
+      if (role && status) return t('audits.accountChange', { role, status })
+    }
+  }
+  return detailValue(value)
+}
+
 const resultTagType = { [AUDIT_RESULT.SUCCESS]: 'success', [AUDIT_RESULT.FAILURE]: 'danger' }
 
 function openDetail(row) {
@@ -86,6 +132,7 @@ function openDetail(row) {
 }
 
 async function handleExport() {
+  if (!appliedQuery.value || exporting.value) return
   exporting.value = true
   try {
     const blob = await api.exportAudits({ ...appliedQuery.value })
@@ -104,15 +151,7 @@ onMounted(load)
 <template>
   <div class="records-page audit-page">
     <el-card>
-      <QueryPanel>
-      <el-alert
-        v-if="error"
-        :title="error"
-        type="error"
-        :closable="false"
-        style="margin-bottom: 12px"
-      />
-
+      <QueryPanel :error="queryError" :retained-filters="queryError ? appliedFilters : ''">
       <el-form :inline="true" class="audits-filters query-filters" @submit.prevent="search">
         <el-form-item :label="field('timeRange')" class="audit-time">
           <QueryDateRange v-model="timeRange" />
@@ -131,24 +170,26 @@ onMounted(load)
           </el-select>
         </el-form-item>
         <el-form-item class="audit-actions">
-          <el-button type="primary" @click="search">{{ t('common.search') }}</el-button>
+          <el-button type="primary" @click="search"><UiIcon name="search" :size="16" />{{ t('common.search') }}</el-button>
           <el-button @click="resetQuery">{{ t('common.reset') }}</el-button>
         </el-form-item>
       </el-form>
       </QueryPanel>
 
-      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" class="records-table" v-loading="loading" :empty-text="auditText(error ? 'retryQuery' : 'noRecords')" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'operatedAt', order: initialQuery.sortOrder }" @sort-change="changeSort">
+      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" class="records-table" v-loading="loading" :empty-text="auditText(queryError && !appliedQuery ? 'retryQuery' : 'noRecords')" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'operatedAt', order: initialQuery.sortOrder }" @sort-change="changeSort">
         <el-table-column prop="operatedAt" :label="field('time')" width="152" sortable="custom" :sort-orders="['descending', 'ascending']" show-overflow-tooltip>
           <template #default="{ row }">{{ displayTime(row.operatedAt) }}</template>
         </el-table-column>
         <el-table-column prop="operator" :label="field('operator')" min-width="100" show-overflow-tooltip />
         <el-table-column prop="role" :label="field('role')" width="84" show-overflow-tooltip>
-          <template #default="{ row }">{{ label('roles', row.role || row.roleLabel) }}</template>
+          <template #default="{ row }">{{ label('roles', row.role) }}</template>
         </el-table-column>
         <el-table-column prop="action" :label="field('action')" min-width="104" show-overflow-tooltip>
           <template #default="{ row }">{{ label('actions', row.action) }}</template>
         </el-table-column>
-        <el-table-column prop="target" :label="field('target')" width="180" show-overflow-tooltip />
+        <el-table-column prop="target" :label="field('target')" width="180" show-overflow-tooltip>
+          <template #default="{ row }">{{ targetLabel(row) }}</template>
+        </el-table-column>
         <el-table-column :label="field('result')" width="86">
           <template #default="{ row }">
             <el-tag :type="resultTagType[row.result] ?? 'info'">{{ label('results', row.result) }}</el-tag>
@@ -169,7 +210,10 @@ onMounted(load)
         @update:current-page="changePage"
         @update:page-size="changePageSize"
       >
-        <el-button :loading="exporting" :disabled="!appliedQuery" @click="handleExport">{{ t('common.exportCsv') }}</el-button>
+        <el-tooltip :content="t('common.queryResults.exportScope', { filters: appliedFilters })" :disabled="!appliedQuery"
+          :trigger="['hover', 'focus']" :trigger-keys="[]" popper-class="query-export-scope">
+          <el-button :loading="exporting" :disabled="!appliedQuery" @click="handleExport">{{ t('common.exportCsv') }}</el-button>
+        </el-tooltip>
       </RecordsFooter>
 
     </el-card>
@@ -178,11 +222,11 @@ onMounted(load)
       <el-descriptions v-if="detail" class="audit-detail" :column="2" border>
         <el-descriptions-item :label="field('time')" :span="2">{{ displayTime(detail.operatedAt) }}</el-descriptions-item>
         <el-descriptions-item :label="field('operator')" :span="2">{{ detailValue(detail.operator) }}</el-descriptions-item>
-        <el-descriptions-item :label="field('role')" :span="2">{{ label('roles', detail.role || detail.roleLabel) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('role')" :span="2">{{ label('roles', detail.role) }}</el-descriptions-item>
         <el-descriptions-item :label="field('action')" :span="2">{{ label('actions', detail.action) }}</el-descriptions-item>
-        <el-descriptions-item :label="field('target')" :span="2">{{ detailValue(detail.target) }}</el-descriptions-item>
-        <el-descriptions-item v-if="detailShowsChanges" :label="field('beforeValue')">{{ detailValue(detail.beforeValue) }}</el-descriptions-item>
-        <el-descriptions-item v-if="detailShowsChanges" :label="field('afterValue')">{{ detailValue(detail.afterValue) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('target')" :span="2">{{ targetLabel(detail) }}</el-descriptions-item>
+        <el-descriptions-item v-if="detailShowsChanges" :label="field('beforeValue')">{{ changeLabel(detail, 'beforeValue') }}</el-descriptions-item>
+        <el-descriptions-item v-if="detailShowsChanges" :label="field('afterValue')">{{ changeLabel(detail, 'afterValue') }}</el-descriptions-item>
         <el-descriptions-item :label="field('result')" :span="2">{{ label('results', detail.result) }}</el-descriptions-item>
         <el-descriptions-item v-if="detail.action === AUDIT_ACTION.LOGIN && detail.result === AUDIT_RESULT.FAILURE" :label="field('failureCategory')" :span="2">{{ detail.failureCategory ? label('failureCategories', detail.failureCategory) : auditText('notRecorded') }}</el-descriptions-item>
         <el-descriptions-item :label="field('sourceIp')" :span="2">{{ detailValue(detail.sourceIp) }}</el-descriptions-item>

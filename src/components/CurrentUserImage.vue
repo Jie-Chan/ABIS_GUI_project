@@ -2,7 +2,9 @@
 import { onScopeDispose, ref, watch } from 'vue'
 import api from '@/api'
 import UiIcon from '@/components/UiIcon.vue'
+import AccountWatermark from '@/components/AccountWatermark.vue'
 import { fingerLabel } from '@/constants/applicant'
+import { t } from '@/locales'
 import { logText } from '@/locales/logs.js'
 import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 
@@ -13,6 +15,7 @@ const state = ref('missing')
 const image = ref(null)
 const imageLoaded = ref(false)
 const previewVisible = ref(false)
+const previewImage = ref(null)
 let sequence = 0
 async function loadImage() {
   const current = ++sequence
@@ -70,8 +73,11 @@ onScopeDispose(() => { sequence++ })
     <p class="image-user">{{ logText('image.userId') }}<span>{{ userId || '—' }}</span></p>
     <el-dialog v-model="previewVisible" :title="`${title} · ${userId || '—'}`" :width="`min(${logImagePreview.width}px, calc(100vw - 24px))`" align-center append-to-body class="comparison-preview">
       <p class="preview-user">{{ logText('image.userId') }}{{ userId }}<template v-if="feature === 'finger'"> · {{ fingerLabel(image?.fingerPosition || fingerPosition) }}</template></p>
-      <img v-if="previewVisible && imageLoaded" class="preview-image" :src="image.imageUrl" :alt="`${title} ${userId}`" :style="{ height: `min(64dvh, ${logImagePreview.maxImageHeight}px)` }" />
-      <template #footer><el-button @click="previewVisible = false">{{ logText('image.closePreview') }}</el-button></template>
+      <div v-if="previewVisible && imageLoaded" class="preview-image-frame">
+        <img ref="previewImage" class="preview-image" :src="image.imageUrl" :alt="`${title} ${userId}`" :style="{ height: `min(64dvh, ${logImagePreview.maxImageHeight}px)` }" />
+        <AccountWatermark v-if="previewImage" :image="previewImage" />
+      </div>
+      <template #footer><el-button @click="previewVisible = false">{{ t('common.closePreview') }}</el-button></template>
     </el-dialog>
     <slot />
   </article>
@@ -79,6 +85,7 @@ onScopeDispose(() => { sequence++ })
 
 <style scoped>
 .comparison-image { min-width: 0; }
+.preview-image-frame { position: relative; }
 .image-heading { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-height: 24px; margin-bottom: 8px; }
 .image-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 24px; }
 h3 { margin: 0; color: var(--el-text-color-primary); font-size: 14px; }

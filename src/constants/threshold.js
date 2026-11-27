@@ -16,14 +16,11 @@ export const DEFAULT_THRESHOLDS = Object.freeze({ face: 60, finger: 60 })
  * 随接口协议版本变化，不得在界面中长期写死。
  */
 export const THRESHOLD_KEYS = [
-  { key: 'face',   label: '人脸 1:N 去重相似度阈值', protocolLowerBound: 60 },
-  { key: 'finger', label: '指纹 1:N 去重相似度阈值', protocolLowerBound: 40 },
+  { key: 'face', protocolLowerBound: 60 },
+  { key: 'finger', protocolLowerBound: 40 },
 ]
 
 /** 2026-11-13 Mock 开发文档：低于协议生效下限时禁止保存，边界值有效。 */
 export const ACTIVE_SEMANTICS = 'reject'
-export function buildLowerBoundMessage(label, input, bound) {
-  return `${label}当前为 ${input}，不得低于协议生效下限 ${bound}。`
-}
 export function allowsBelowLowerBound(value, bound) { return value >= bound }
 export function lowerBoundAlertType() { return 'error' }

@@ -108,7 +108,7 @@ try {
   })
   assert.ok(mobileAction.x > actionEdges.left && mobileAction.x + mobileAction.width < actionEdges.right)
   for(const label of ['请求 ID','执行状态','发布状态']) {const c=await cell('REQ-00000015',label),b=await c.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=mobileAction.x+1)}
-  await nav.getByRole('button',{name:'更多',exact:true}).click(); await page.getByRole('menuitem',{name:'匹配阈值配置',exact:true}).click(); await page.waitForURL('**/threshold'); await settle(); assert.equal(await nav.locator('.settings-trigger.is-active').count(),1)
+  await nav.getByRole('button',{name:'更多',exact:true}).click(); await page.getByRole('menuitem',{name:'阈值配置',exact:true}).click(); await page.waitForURL('**/threshold'); await settle(); assert.equal(await nav.locator('.settings-trigger.is-active').count(),1)
   await nav.getByRole('button',{name:/^更多/}).click(); await page.getByRole('menuitem',{name:'账户管理',exact:true}).click(); await page.waitForURL('**/accounts'); await settle(); assert.equal(await nav.locator('.settings-trigger.is-active').count(),1); await go('/logs'); await body().evaluate(n=>{n.scrollLeft=0;n.scrollTop=0}); await paint(); await shot('logs-priority-and-navigation-624')
   const oldestRequestId = await page.evaluate(async () => {
     const api = (await import('/src/api/index.js')).default
@@ -175,7 +175,7 @@ try {
         if(value==='—')assert.equal(await image.locator('.quality-score').innerText(),'—')
         await image.click(); await preview.waitFor(); assert.equal(await preview.locator('.quality-value').innerText(),value); assert.equal(await preview.locator('.quality-score').count(),0); assert.equal(await preview.locator('.quality-value').count(),1)
         if(value==='—')assert.equal(await preview.locator('.quality-note').innerText(),'未提供')
-        await preview.getByRole('button',{name:'关闭图像',exact:true}).click(); await preview.waitFor({state:'hidden'})
+        await preview.locator('.el-dialog__headerbtn').click(); await preview.waitFor({state:'hidden'})
       }
       await shot('applicant-quality-bars')
     }

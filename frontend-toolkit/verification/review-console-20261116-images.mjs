@@ -60,9 +60,14 @@ async function checkPreview(image, label) {
   assert.equal(await preview.locator('img').evaluate(node => getComputedStyle(node).objectFit), 'contain')
   const dialog = await preview.locator('.enrollment-preview').boundingBox(), height = page.viewportSize().height
   assert.ok(dialog.y >= 16 - .1 && dialog.y + dialog.height <= height - 16 + .1)
-  for (const control of [preview.locator('.el-dialog__header'), preview.locator('.el-dialog__headerbtn'), preview.getByRole('button', { name: '关闭图像', exact: true })]) await visibleBox(control, 16 - .1, height - 16 + .1)
+  const face = await image.evaluate(node => Boolean(node.closest('[data-modality="face"]')))
+  const footerClose = preview.getByRole('button', { name: '关闭预览', exact: true })
+  assert.equal(await footerClose.count(), Number(face))
+  const controls = [preview.locator('.el-dialog__header'), preview.locator('.el-dialog__headerbtn')]
+  if (face) controls.push(footerClose)
+  for (const control of controls) await visibleBox(control, 16 - .1, height - 16 + .1)
   await shot(label)
-  await preview.getByRole('button', { name: '关闭图像', exact: true }).click(); await preview.waitFor({ state: 'hidden' })
+  await preview.locator('.el-dialog__headerbtn').click(); await preview.waitFor({ state: 'hidden' })
 }
 
 try {

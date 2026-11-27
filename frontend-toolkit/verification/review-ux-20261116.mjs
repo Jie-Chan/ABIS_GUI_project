@@ -91,27 +91,36 @@ try {
 
   for (const [width, height] of [[1440, 900], [1280, 720]]) {
     await page.setViewportSize({ width, height }); await paint()
+    const more = button('更多筛选')
+    assert.equal(await more.getAttribute('aria-expanded'), 'false')
+    assert.equal(await page.locator('.filter-row--secondary').isVisible(), false)
     const geometry = await page.locator('.logs-filters').evaluate(form => {
-      const field = key => { const node = form.querySelector(key), label = node.querySelector('.el-form-item__label'), control = node.querySelector('.el-input__wrapper,.el-select__wrapper,.el-date-editor'); return { label: label.getBoundingClientRect().toJSON(), control: control.getBoundingClientRect().toJSON() } }
-      return { fields: ['.log-request-filter','.log-user-filter','.log-time-filter','.log-api-filter','.log-feature-filter','.log-result-filter'].map(field), actions: form.querySelector('.log-actions').getBoundingClientRect().toJSON(), right: form.getBoundingClientRect().right }
+      const bounds = selector => form.querySelector(selector).getBoundingClientRect().toJSON()
+      return { request: bounds('.log-request-filter'), time: bounds('.log-time-filter'), applicant: bounds('.log-user-filter'), actions: bounds('.log-actions'), right: form.getBoundingClientRect().right }
     })
-    for (let i = 0; i < 3; i++) { assert.ok(Math.abs(geometry.fields[i].label.x - geometry.fields[i + 3].label.x) <= 1); assert.ok(Math.abs(geometry.fields[i].control.x - geometry.fields[i + 3].control.x) <= 1) }
-    assert.equal(new Set(geometry.fields.map(f => Math.round(f.control.y))).size, 2); assert.ok(Math.abs(geometry.actions.right - geometry.right) <= 1); assert.ok(Math.abs(geometry.actions.y - geometry.fields[3].control.y) <= 1)
+    assert.ok(Math.abs(geometry.request.y - geometry.time.y) <= 1)
+    assert.ok(Math.abs(geometry.request.y - geometry.applicant.y) <= 1)
+    assert.ok(geometry.request.x < geometry.applicant.x && geometry.applicant.x < geometry.time.x)
+    assert.ok(Math.abs(geometry.actions.y - geometry.request.y) <= 1)
+    assert.ok(Math.abs(geometry.actions.right - geometry.right) <= 1)
+    await more.click()
+    assert.equal(await page.locator('.filter-row--secondary .el-form-item:visible').count(), 4)
     for (const label of ['全部', '人脸', '指纹']) {
       if (label !== '全部') await select(page.locator('.log-feature-filter'), label)
       const dimensions = await page.locator('.log-feature-filter .el-select__placeholder').evaluate(n => { const range = document.createRange(); range.selectNodeContents(n); return { text: n.textContent.trim(), width: n.clientWidth, textWidth: range.getBoundingClientRect().width } })
       assert.equal(dimensions.text, label); assert.ok(dimensions.width >= dimensions.textWidth - 1, JSON.stringify(dimensions)); assert.equal(await page.locator('.log-feature-filter .el-select__suffix').isVisible(), true)
     }
     assert.equal(await page.locator('.log-quick-filters').count(), 0); assert.equal(await button('失败').count(), 0); assert.equal(await button('待人工核查').count(), 0)
-    await reset(); measurements.push({ kind: 'aligned two-row filters', width, ...geometry }); await shot(`logs-aligned-${width}`)
+    await reset(); measurements.push({ kind: 'primary log filters', width, ...geometry }); await shot(`logs-aligned-${width}`)
   }
-  pass('1440/1280 share the first three label/control column lines, keep actions at row-two right, and display full modality values/arrow without shortcut buttons or reserved space')
+  pass('1440/1280 put both IDs, time and query actions on the first row, with modality under More filters')
 
+  await button('更多筛选').click()
   const beforeSelect = await ids(); await select(page.locator('.log-result-filter'), '失败'); assert.deepEqual(await ids(), beforeSelect); await button('查询').click(); await loaded(); assert.deepEqual(await ids(), ['REQ-00000011'])
   await select(page.locator('.log-publication-filter'), '已发布'); await button('查询').click(); await loaded(); assert.deepEqual(await ids(), ['REQ-00000011'])
   await applicantInput().fill('U001')
   const download = page.waitForEvent('download'); await button('导出 CSV').click(); const csv = await fs.readFile(await (await download).path(), 'utf8'); assert.match(csv, /申请人 ID/); assert.match(csv, /REQ-00000011/); assert.doesNotMatch(csv, /REQ-00000001/)
-  await reset(); await select(page.locator('.log-publication-filter'), '暂无最终响应'); await applicantInput().fill('U003'); await select(page.locator('.log-result-filter'), '待人工核查'); await button('查询').click(); await loaded(); assert.deepEqual(await ids(), ['REQ-00000008']); assert.match(await page.locator('.log-result-filter .el-select').innerText(), /待人工核查/)
+  await reset(); await button('更多筛选').click(); await select(page.locator('.log-publication-filter'), '暂无最终响应'); await applicantInput().fill('U003'); await select(page.locator('.log-result-filter'), '待人工核查'); await button('查询').click(); await loaded(); assert.deepEqual(await ids(), ['REQ-00000008']); assert.match(await page.locator('.log-result-filter .el-select').innerText(), /待人工核查/)
   pass('execution-state dropdown applies only on Query, combines publication/other fields, and CSV remains bound to the applied snapshot')
 
   await openLog('REQ-00000008')
@@ -137,25 +146,30 @@ try {
   pass('log navigation restores applied filters, sorting, page size, page and both table scroll positions while discarding unsubmitted drafts')
 
   await reset(); await page.setViewportSize({ width: 1024, height: 768 }); await paint()
-  const fields = await page.locator('.logs-filters .el-form-item').evaluateAll(nodes => nodes.filter(n => n.checkVisibility()).map(n => ({ label: n.querySelector('label')?.innerText || 'actions', y: n.getBoundingClientRect().y })))
-  assert.equal(new Set(fields.map(f => Math.round(f.y))).size, 3); assert.ok(fields.some(f => f.label === '执行状态')); assert.ok(!fields.some(f => f.label === '接口类型'))
+  const fields = await page.locator('.logs-filters .el-form-item:visible label').allTextContents()
+  assert.deepEqual(fields, ['请求 ID', '申请人 ID', '时间范围'])
+  assert.equal(await button('查询').isVisible(), true)
   const headers = await table().locator('th').allTextContents(); assert.deepEqual(headers.slice(0, 4).map(s => s.replace(/正序|倒序/g, '').trim()), ['请求 ID', '接收时间', '执行状态', '发布状态'])
   const rects = await table().locator('th').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON())); const action = rects.at(-1); assert.ok(rects.slice(0, 4).every(r => r.x >= rects[0].x && r.x + r.width <= action.x + 1))
   await button('更多筛选').click(); await select(page.locator('.log-api-filter'), '1:N查重'); await select(page.locator('.log-feature-filter'), '人脸'); await button('查询').click(); await loaded(); const filteredIds = await ids(); assert.ok(filteredIds.length > 0); await page.getByRole('button', { name: /收起筛选/ }).click(); assert.match(await page.getByRole('button', { name: /更多筛选/ }).innerText(), /（2）/); assert.deepEqual(await ids(), filteredIds)
   await paint(); await paint()
   const positions = await page.locator('.query-panel,.request-table .el-table__header-wrapper,.records-footer').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().y)); await table().locator('.el-table__body-wrapper .el-scrollbar__wrap').evaluate(n => { n.scrollTop = n.scrollHeight; n.scrollLeft = n.scrollWidth }); await paint(); const positionsAfter = await page.locator('.query-panel,.request-table .el-table__header-wrapper,.records-footer').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().y)); assert.deepEqual(positionsAfter, positions)
-  measurements.push({ kind: '1024 three-row layout', fields, headers, rects }); await table().locator('.el-table__body-wrapper .el-scrollbar__wrap').evaluate(n => { n.scrollTop = 0; n.scrollLeft = 0 }); await shot('logs-1024-more-count')
+  measurements.push({ kind: '1024 collapsed filters', fields, headers, rects }); await table().locator('.el-table__body-wrapper .el-scrollbar__wrap').evaluate(n => { n.scrollTop = 0; n.scrollLeft = 0 }); await shot('logs-1024-more-count')
   for (const [width, height] of [[1280, 720], [624, 850]]) { await page.setViewportSize({ width, height }); await paint(); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot(`logs-${width}`) }
-  pass('1024 desktop keeps three main filter rows and all key columns/actions initially readable; extra filters/count persist and fixed regions survive table scrolling')
+  pass('1024 desktop keeps primary filters and key columns/actions visible; extra filters/count persist and fixed regions survive table scrolling')
 
-  await page.setViewportSize({ width: 1280, height: 720 }); await go('/applicants'); await openPerson('U001'); await person.getByRole('tab', { name: '入库变更记录', exact: true }).click(); const change = person.locator('.enrollment-changes .el-table__row').filter({ hasText: '指纹注册' }); await change.getByRole('button', { name: '查看日志', exact: true }).click(); await page.waitForURL('**/logs?**'); await loaded(); assert.equal(await requestInput().inputValue(), 'REQ-00000002'); assert.deepEqual(await ids(), ['REQ-00000002']); await button('返回申请人详情').click(); await page.waitForURL('**/applicants'); await person.waitFor(); await loaded(); assert.equal(await person.getByRole('tab', { name: '入库变更记录', exact: true }).getAttribute('aria-selected'), 'true'); await close(person)
+  await page.setViewportSize({ width: 1280, height: 720 }); await go('/applicants'); await openPerson('U001'); await person.getByRole('tab', { name: '入库变更记录', exact: true }).click()
+  const change = person.locator('.enrollment-changes .el-table__row')
+    .filter({ has: page.getByRole('cell', { name: '指纹', exact: true }) })
+    .filter({ has: page.getByRole('cell', { name: '注册', exact: true }) })
+  await change.getByRole('button', { name: '查看日志', exact: true }).click(); await page.waitForURL('**/logs?**'); await loaded(); assert.equal(await requestInput().inputValue(), 'REQ-00000002'); assert.deepEqual(await ids(), ['REQ-00000002']); await button('返回申请人详情').click(); await page.waitForURL('**/applicants'); await person.waitFor(); await loaded(); assert.equal(await person.getByRole('tab', { name: '入库变更记录', exact: true }).getAttribute('aria-selected'), 'true'); await close(person)
   pass('explicit enrollment links override saved log state and returning restores the same applicant changes tab')
 
   await openPerson('U001'); assert.equal(await person.locator('.face-records .quality-score').innerText(), '91'); assert.equal(await person.locator('.quality-legend,.quality-caption').count(), 0); assert.equal(await person.locator('.current-images .quality-note').count(), 0); assert.ok((await person.locator('.quality-score').allTextContents()).every(text => /^(\d+|—)$/.test(text.trim()))); const qualityCenters = await person.locator('.quality-score').evaluateAll(nodes => nodes.map(node => { const bar = node.getBoundingClientRect(), value = node.querySelector('.quality-value').getBoundingClientRect(); return Math.abs(value.x + value.width / 2 - bar.x - bar.width / 2) })); assert.ok(qualityCenters.every(delta => delta <= 1))
   const missing = person.locator('[data-finger="right_ring"] .enrollment-image'); assert.equal(await missing.locator('.quality-value').innerText(), '—'); assert.match(await missing.getAttribute('aria-label'), /质量分未提供/)
   await missing.focus(); const tip = page.getByRole('tooltip').filter({ hasText: /^质量分未提供$/ }); await tip.waitFor(); await missing.hover(); await tip.waitFor(); await shot('quality-missing-tooltip')
-  await missing.click(); await preview.waitFor(); assert.equal(await preview.locator('.image-metadata .el-descriptions__label').filter({ hasText: /^质量分$/ }).locator('xpath=following-sibling::*[1]').locator('.quality-value').innerText(), '—'); assert.equal(await preview.locator('.quality-note').innerText(), '未提供'); assert.equal(await preview.locator('.quality-score').count(), 0); await preview.getByRole('button', { name: '关闭图像', exact: true }).click(); await preview.waitFor({ state: 'hidden' })
-  const zero = person.locator('[data-finger="right_little"] .enrollment-image'); assert.equal(await zero.locator('.quality-value').innerText(), '0'); assert.doesNotMatch(await zero.getAttribute('aria-label'), /未提供/); await zero.click(); await preview.waitFor(); assert.equal(await preview.locator('.quality-value').innerText(), '0'); await preview.getByRole('button', { name: '关闭图像', exact: true }).click(); await preview.waitFor({ state: 'hidden' }); await close(person)
+  await missing.click(); await preview.waitFor(); assert.equal(await preview.locator('.image-metadata .el-descriptions__label').filter({ hasText: /^质量分$/ }).locator('xpath=following-sibling::*[1]').locator('.quality-value').innerText(), '—'); assert.equal(await preview.locator('.quality-note').innerText(), '未提供'); assert.equal(await preview.locator('.quality-score').count(), 0); await preview.locator('.el-dialog__headerbtn').click(); await preview.waitFor({ state: 'hidden' })
+  const zero = person.locator('[data-finger="right_little"] .enrollment-image'); assert.equal(await zero.locator('.quality-value').innerText(), '0'); assert.doesNotMatch(await zero.getAttribute('aria-label'), /未提供/); await zero.click(); await preview.waitFor(); assert.equal(await preview.locator('.quality-value').innerText(), '0'); await preview.locator('.el-dialog__headerbtn').click(); await preview.waitFor({ state: 'hidden' }); await close(person)
   pass('face and finger bars show bare centered values, missing score keeps hover/focus/accessible explanations, and preview metadata stays paired with the image')
 
   await go('/audits'); await select(page.locator('.audits-filters .el-form-item').filter({ has: page.locator('.el-form-item__label').filter({ hasText: /^操作类型$/ }) }), '登录'); await select(page.locator('.audits-filters .el-form-item').filter({ has: page.locator('.el-form-item__label').filter({ hasText: /^结果$/ }) }), '失败'); await button('查询').click(); await loaded()

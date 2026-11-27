@@ -30,8 +30,8 @@ const logTotal = async () => Number((await page.locator('.logs-page .el-paginati
 const logIds = () => page.locator('.request-table .el-table__row td:first-child .log-id').allTextContents()
 const exportedLogIds = csv => lines(csv).slice(1).map(line => line.match(/^"[^"]*","[^"]*","([^"]+)"/)?.[1])
 const log = page.getByRole('dialog', { name: '请求详情', exact: true })
-const openLog = async id => { await page.locator('.request-table .el-table__row').filter({ hasText: id }).click(); await log.waitFor(); await page.waitForFunction(() => Math.abs(document.querySelector('.request-log-drawer').getBoundingClientRect().right - innerWidth) < 1) }
-const closeLog = async () => { await log.getByRole('button', { name: '关闭', exact: true }).click(); await log.waitFor({ state: 'hidden' }) }
+const openLog = async id => { await page.locator('.request-table .el-table__row').filter({ hasText: id }).getByRole('button', { name: '查看详情', exact: true }).click(); await log.waitFor(); await page.waitForFunction(() => Math.abs(document.querySelector('.request-log-drawer').getBoundingClientRect().right - innerWidth) < 1) }
+const closeLog = async () => { await log.locator('.el-drawer__close-btn').click(); await log.waitFor({ state: 'hidden' }) }
 const images = async () => { await log.getByRole('tab', { name: '图像比对', exact: true }).click(); await page.waitForFunction(() => [...document.querySelectorAll('.comparison-frame')].every(el => el.getAttribute('aria-busy') !== 'true')) }
 const acceptance = async () => { await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/acceptance/recapture')); await page.waitForURL('**/acceptance/recapture'); await loaded() }
 const queryId = async id => { await button('重置').click(); await loaded(); await page.getByPlaceholder('输入完整业务请求 ID').fill(id); await button('查询').click(); await loaded() }
@@ -95,6 +95,7 @@ try {
   assert.equal(await logTotal(), 13)
   assert.deepEqual(await logIds(), recaptured.map(row => row.requestId))
   await page.setViewportSize({ width: 1422, height: 804 })
+  await button('更多筛选').click()
   await select('.log-api-filter .el-select', '删除')
   await select('.log-feature-filter .el-select', '指纹')
   await select('.log-result-filter .el-select', '成功')
@@ -105,6 +106,7 @@ try {
 
   for (const [label, count] of [['注册', 27], ['1:N查重', 12], ['删除', 6]]) {
     await button('重置').click(); await loaded()
+    await button('更多筛选').click()
     await select('.log-api-filter .el-select', label)
     await button('查询').click(); await loaded()
     assert.equal(await logTotal(), count)
@@ -120,6 +122,7 @@ try {
   pass('interface totals are 27/12/6 and applicant IDs retrieve the original and historical requests together')
 
   await button('重置').click(); await loaded()
+  await button('更多筛选').click()
   await select('.log-api-filter .el-select', '1:N查重'); await button('查询').click(); await loaded()
   assert.equal(await logTotal(), 12)
   await select('.logs-page .el-pagination .el-select', '10 条/页'); await loaded()
@@ -150,11 +153,11 @@ try {
   assert.equal(await page.locator('.request-table .el-table__row td:first-child').innerText(), 'REQ-00000004')
   assert.ok(lines(await download())[1].includes('REQ-00000004'))
   await page.evaluate(async () => { (await import('/src/api/index.js')).default.listLogs = window.savedLogs })
-  await button('重置').click(); await loaded(); await select('.log-api-filter .el-select', '1:N查重'); await page.getByPlaceholder('输入完整申请人 ID').fill('U001'); await button('查询').click(); await loaded()
+  await button('重置').click(); await loaded(); await button('更多筛选').click(); await select('.log-api-filter .el-select', '1:N查重'); await page.getByPlaceholder('输入完整申请人 ID').fill('U001'); await button('查询').click(); await loaded()
   pass('query failures retain applied rows/export and out-of-order responses cannot replace the latest result')
 
   await select('.log-publication-filter .el-select', '待发布'); await button('查询').click(); await loaded(); assert.match(await page.locator('.el-pagination__total').innerText(), /0/)
-  await button('重置').click(); await loaded(); await select('.log-publication-filter .el-select', '待发布'); await button('查询').click(); await loaded(); assert.equal(await page.locator('.request-table .el-table__row').count(), 1); assert.match(await page.locator('.request-table .el-table__row').innerText(), /REQ-00000012/)
+  await button('重置').click(); await loaded(); await button('更多筛选').click(); await select('.log-publication-filter .el-select', '待发布'); await button('查询').click(); await loaded(); assert.equal(await page.locator('.request-table .el-table__row').count(), 1); assert.match(await page.locator('.request-table .el-table__row').innerText(), /REQ-00000012/)
   await openLog('REQ-00000012'); assert.match(await log.getByTestId('business-summary').innerText(), /查重成功 · 响应待发布/)
   await log.locator('[data-stage="ADAPTER_RECEIVED"] > .stage-toggle').click()
   await log.locator('[data-stage="ADAPTER_RESPONDED"] > .stage-toggle').click()
@@ -215,6 +218,7 @@ try {
   assert.equal((await emptyApplicants.innerText()).trim(), '暂无匹配的申请人')
   assert.equal(await emptyApplicants.getByRole('button').count(), 0)
   await go('日志查询', 'logs')
+  await button('重置').click(); await loaded()
   await page.getByPlaceholder('输入完整申请人 ID').fill('U002'); await button('查询').click(); await loaded()
   const deleted = page.locator('.request-table .el-table__row').filter({ hasText: 'REQ-00000007' })
   assert.equal(await deleted.getByRole('cell', { name: '人脸', exact: true }).count(), 1)
@@ -232,9 +236,9 @@ try {
   pass('distinct finger counts, applicant empty result, manual history lookup and four marked recapture phases')
 
   await go('审计查询', 'audits'); assert.equal(await page.locator('.demo-date-range').count(), 0)
-  await page.getByPlaceholder('输入完整账号').fill('ops.zhang'); await select('.audits-filters .el-select >> nth=0', '登录'); await button('查询').click(); await loaded()
+  await page.getByPlaceholder('输入完整用户名').fill('ops.zhang'); await select('.audits-filters .el-select >> nth=0', '登录'); await button('查询').click(); await loaded()
   const auditTotal = Number((await page.locator('.el-pagination__total').innerText()).match(/\d+/)[0]); assert.ok(auditTotal > 0)
-  await page.getByPlaceholder('输入完整账号').fill('admin'); csv = await download(); assert.equal(lines(csv).length, auditTotal + 1); assert.doesNotMatch(csv, /登录成功|登录失败/); assert.ok(lines(csv).slice(1).every(row => row.includes('"ops.zhang"')))
+  await page.getByPlaceholder('输入完整用户名').fill('admin'); csv = await download(); assert.equal(lines(csv).length, auditTotal + 1); assert.doesNotMatch(csv, /登录成功|登录失败/); assert.ok(lines(csv).slice(1).every(row => row.includes('"ops.zhang"')))
   await button('查询').click(); await loaded(); csv = await download(); assert.ok(lines(csv).slice(1).every(row => row.includes('"admin"')))
   await button('重置').click(); await loaded(); csv = await download(); assert.equal(lines(csv).length, 65)
   for (const result of ['成功','失败']) {
@@ -260,15 +264,15 @@ try {
   }
   pass('abnormal and unknown diagnostics keep their original host links and locate their unconnected VM rows')
 
-  await button('设置').click(); await page.getByRole('menuitem', { name: '匹配阈值配置', exact: true }).click(); await loaded()
+  await button('设置').click(); await page.getByRole('menuitem', { name: '阈值配置', exact: true }).click(); await loaded()
   const fields = page.locator('.threshold-field input'), save = button('保存修改')
   await fields.nth(0).fill('59'); await fields.nth(0).blur(); assert.equal(await save.isDisabled(), true); assert.match(await page.locator('.threshold-field').nth(0).innerText(), /协议生效下限 60/)
   await fields.nth(0).fill('60'); await fields.nth(1).fill('39'); await fields.nth(1).blur(); assert.equal(await save.isDisabled(), true); assert.match(await page.locator('.threshold-field').nth(1).innerText(), /协议生效下限 40/)
-  await fields.nth(1).fill('40'); await fields.nth(1).blur(); assert.equal(await save.isEnabled(), true); await save.click(); const confirm = page.getByRole('dialog', { name: '保存阈值修改？', exact: true }); await confirm.waitFor(); assert.match(await confirm.innerText(), /指纹 1:N 去重相似度阈值：\d+ → 40/); assert.equal(await confirm.locator('.confirmation-details p').count(), 2); assert.equal(await confirm.locator('.confirmation-question').count(), 0); await confirm.getByRole('button', { name: '保存', exact: true }).click(); await loaded()
+  await fields.nth(1).fill('40'); await fields.nth(1).blur(); assert.equal(await save.isEnabled(), true); await save.click(); const confirm = page.getByRole('dialog', { name: '保存阈值修改？', exact: true }); await confirm.waitFor(); assert.match(await confirm.innerText(), /指纹 1:N 查重相似度阈值：\d+ → 40/); assert.equal(await confirm.locator('.confirmation-details p').count(), 2); assert.equal(await confirm.locator('.confirmation-question').count(), 0); await confirm.getByRole('button', { name: '保存', exact: true }).click(); await loaded()
   await button('填入默认值').click(); assert.deepEqual(await fields.evaluateAll(inputs => inputs.map(input => input.value)), ['60','60']); assert.match(await page.locator('.edit-state').innerText(), /未保存/)
   await page.getByRole('menuitem', { name: '日志查询', exact: true }).click(); const leave = page.getByRole('dialog', { name: '未保存的修改', exact: true }); await leave.waitFor(); await leave.getByRole('button', { name: '放弃修改', exact: true }).click(); await loaded()
   const unchanged = await page.evaluate(async () => (await import('/src/api/index.js')).default.getThresholds()); assert.equal(unchanged.finger, 40)
-  await button('设置').click(); await page.getByRole('menuitem', { name: '匹配阈值配置', exact: true }).click(); await loaded(); await button('填入默认值').click(); await save.click(); await confirm.waitFor(); assert.deepEqual(await confirm.locator('.confirmation-details p').allTextContents(), ['指纹 1:N 去重相似度阈值：40 → 60']); await confirm.getByRole('button', { name: '保存', exact: true }).click(); await loaded(); assert.deepEqual(await page.evaluate(async () => (await import('/src/api/index.js')).default.getThresholds()), { face: 60, finger: 60 })
+  await button('设置').click(); await page.getByRole('menuitem', { name: '阈值配置', exact: true }).click(); await loaded(); await button('填入默认值').click(); await save.click(); await confirm.waitFor(); assert.deepEqual(await confirm.locator('.confirmation-details p').allTextContents(), ['指纹 1:N 查重相似度阈值：40 → 60']); await confirm.getByRole('button', { name: '保存', exact: true }).click(); await loaded(); assert.deepEqual(await page.evaluate(async () => (await import('/src/api/index.js')).default.getThresholds()), { face: 60, finger: 60 })
   const rejected = await page.evaluate(async () => { const api = (await import('/src/api/index.js')).default; return Promise.all([{face:59,finger:60},{face:60,finger:39},{face:60,finger:40.5}].map(async payload => { try { await api.updateThresholds(payload); return false } catch { return true } })) }); assert.deepEqual(rejected, [true,true,true])
   pass('threshold lower bounds disable saving immediately; boundary saves, defaults remain draft, discard/save and adapter validation work')
 

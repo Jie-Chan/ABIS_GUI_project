@@ -6,10 +6,10 @@ import { beszelHostResourcesPlugin, loadBeszelConfig } from '../../server/beszel
 
 const directory = await mkdtemp(join(tmpdir(), 'abis-beszel-'))
 const file = join(directory, 'beszel.json')
-const app = { hostId: 'app-1', systemId: 'system000000001', displayName: { 'zh-CN': '应用服务器 01', 'en-US': 'Application Server 01' }, ip: '192.0.2.1',
+const app = { hostId: 'app-1', systemId: 'system000000001', displayName: { 'zh-CN': '应用服务器 01', 'en-US': 'Application Server 01', 'fr-FR': 'Serveur d’applications 01' }, ip: '192.0.2.1',
   services: { 'abis-system': 'system', gateway: 'gateway', face: 'face', fingerprint: 'finger' } }
 const vm = { hostId: 'vm-east', systemId: 'system000000002', displayName: { 'zh-CN': '测试节点 02' }, ip: '192.0.2.2', group: 'algorithm',
-  services: { face: 'face-east' }, serviceDisplayNames: { face: { 'zh-CN': '人脸服务东区 ', 'en-US': 'Face Service East' } } }
+  services: { face: 'face-east' }, serviceDisplayNames: { face: { 'zh-CN': '人脸服务东区 ', 'en-US': 'Face Service East', 'fr-FR': ' Service facial Est ' } } }
 const placeholder = { hostId: 'app-2', displayName: { 'zh-CN': '应用服务器 02' }, systemId: null }
 const hub = { baseUrl: 'http://beszel.test', usernameEnv: 'BESZEL_USER', passwordEnv: 'BESZEL_PASSWORD', tokenEnv: 'BESZEL_TOKEN' }
 const token = 'fixture-only'
@@ -122,7 +122,7 @@ try {
     [vm.hostId, 'abnormal', '测试节点 02'], [app.hostId, 'normal', '重命名的应用服务器'],
   ])
   assert.deepEqual(faceInstances.map(i => i.instanceDisplayName), [
-    { 'zh-CN': '人脸服务东区', 'en-US': 'Face Service East' }, undefined,
+    { 'zh-CN': '人脸服务东区', 'en-US': 'Face Service East', 'fr-FR': 'Service facial Est' }, undefined,
   ])
   assert.deepEqual(face.trend.history, [
     { hostId: vm.hostId, points: [{ collectedAt: at(55_000), cpuPercent: 12, memoryUsedMiB: 780, netRxBps: 9, netTxBps: 7 }] },

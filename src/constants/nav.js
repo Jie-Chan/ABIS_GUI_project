@@ -10,27 +10,28 @@
  */
 import { PERMISSION } from '@/constants/roles'
 import { useMock } from '@/api/config'
+import { t } from '@/locales'
 import { monitorText } from '@/locales/monitor'
 
 const showMonitoring = useMock || import.meta.env.MODE === 'integration'
 
-/** 应用名 —— 侧栏品牌位与登录页标题指的是同一个东西 */
-export const APP_NAME = 'ABIS 管理控制台'
 export const HOME_ROUTE = useMock ? 'monitor' : 'applicants'
-
-/** 危险操作二次确认的对话框标题 —— 账户管理与阈值修改说的是同一句话 */
-export const CONFIRM_TITLE = '二次确认'
 
 /**
  * 页面导航。`component` 保持函数形式，路由侧拿到的是懒加载。
  * 顺序即侧栏顺序，也是路由 children 的顺序。
  */
 export const NAV_ITEMS = [
-  { name: 'monitor', label: monitorText('nav.services'), permission: PERMISSION.MONITOR_VIEW, component: () => import('@/views/MonitorView.vue') },
-  { name: 'host-resources', label: monitorText('nav.hosts'), permission: PERMISSION.MONITOR_VIEW, component: () => import('@/views/HostResourcesView.vue') },
-  { name: 'applicants', label: '申请人列表', permission: PERMISSION.APPLICANT_VIEW, component: () => import('@/views/ApplicantView.vue') },
-  { name: 'threshold', label: '匹配阈值配置', permission: PERMISSION.THRESHOLD_EDIT, component: () => import('@/views/ThresholdView.vue') },
-  { name: 'accounts',  label: '账户管理',     permission: PERMISSION.ACCOUNT_VIEW, component: () => import('@/views/AccountView.vue') },
-  { name: 'logs',      label: '日志查询',     permission: PERMISSION.LOG_VIEW,       component: () => import('@/views/LogView.vue') },
-  { name: 'audits',    label: '审计查询',     permission: PERMISSION.AUDIT_VIEW,     component: () => import('@/views/AuditView.vue') },
+  { name: 'monitor', get label() { return monitorText('nav.services') }, permission: PERMISSION.MONITOR_VIEW, component: () => import('@/views/MonitorView.vue') },
+  { name: 'host-resources', get label() { return monitorText('nav.hosts') }, permission: PERMISSION.MONITOR_VIEW, component: () => import('@/views/HostResourcesView.vue') },
+  { name: 'applicants', get label() { return t('common.pageTitle.routes.applicants') }, permission: PERMISSION.APPLICANT_VIEW, component: () => import('@/views/ApplicantView.vue') },
+  {
+    name: 'threshold',
+    get label() { return t('common.pageTitle.routes.threshold') },
+    permission: PERMISSION.THRESHOLD_EDIT,
+    component: () => import('@/views/ThresholdView.vue'),
+  },
+  { name: 'accounts',  get label() { return t('common.pageTitle.routes.accounts') },     permission: PERMISSION.ACCOUNT_VIEW, component: () => import('@/views/AccountView.vue') },
+  { name: 'logs',      get label() { return t('common.pageTitle.routes.logs') },     permission: PERMISSION.LOG_VIEW,       component: () => import('@/views/LogView.vue') },
+  { name: 'audits',    get label() { return t('common.pageTitle.routes.audits') },     permission: PERMISSION.AUDIT_VIEW,     component: () => import('@/views/AuditView.vue') },
 ].filter(item => showMonitoring || item.permission !== PERMISSION.MONITOR_VIEW)

@@ -141,6 +141,7 @@ try {
   await detail.getByText('83.88%', { exact: true }).waitFor()
   assert.deepEqual(await counts(), ['8', '1', '0', '7'])
   assert.equal(await app.getAttribute('aria-pressed'), 'true')
+  assert.equal(await stateButton('normal').locator('span').innerText(), '在线')
   assert.equal(await appRow.locator('.host-status').innerText(), '在线')
   assert.equal(reads, 1)
   await go('/host-resources?hostId=app-2')
@@ -150,7 +151,7 @@ try {
   assert.equal(await cards.count(), 0)
   assert.equal(reads, 1)
   await go('/host-resources?hostId=unknown-host')
-  await text('该主机尚未接入本次测试').waitFor()
+  await text('主机列表中未找到该主机').waitFor()
   assert.equal(await rows.count(), 8)
   assert.equal(await page.locator('.host-row[aria-pressed="true"]').count(), 0)
   assert.equal(reads, 1)
@@ -167,11 +168,11 @@ try {
   assert.equal(await appRow.locator('.host-status').innerText(), '读取失败')
   assert.equal(await page.locator('.summary-note').innerText(), '1 台读取失败')
   assert.equal(await detail.locator('.monitor-retry').count(), 0)
-  assert.equal(await initialRetry.locator('svg').isVisible(), true)
+  assert.equal(await initialRetry.locator('svg:visible').count(), 1)
   assert.deepEqual(await initialRetry.evaluate(node => {
     const style = getComputedStyle(node)
-    return [style.backgroundColor, style.borderTopWidth, style.borderRadius]
-  }), ['rgb(235, 240, 253)', '0px', '4px'])
+    return [style.backgroundColor, style.borderTopWidth, style.borderRadius, style.height]
+  }), ['rgb(255, 255, 255)', '1px', '6px', '32px'])
   assert.deepEqual(await page.locator('.host-group').evaluateAll(groups => groups.map(group => group.getAttribute('aria-label'))),
     ['应用服务器', '算法虚拟机', '数据存储虚拟机'])
   assert.equal(await page.locator('.host-roster h2').count(), 0)
@@ -403,6 +404,7 @@ try {
   secondHostState = 'offline'
   await poll()
   assert.deepEqual(await counts(), ['8', '1', '1', '6'])
+  assert.equal(await stateButton('abnormal').locator('span').innerText(), '离线')
   assert.equal(await row('app-2').locator('.host-status').innerText(), '离线')
   const beforeHighlight = await desktopGeometry()
   await stateButton('abnormal').hover()
@@ -602,7 +604,7 @@ try {
   await menu('账户管理').click()
   await page.waitForURL('**/accounts')
   await button('更多').click()
-  await menu('匹配阈值配置').waitFor()
+  await menu('阈值配置').waitFor()
   assert.equal(await page.locator('.settings-nav-trigger.is-active').count(), 1)
   assert.equal(new Set(mobileNav.rowOffsets).size, 1)
   assert.deepEqual(errors, [])

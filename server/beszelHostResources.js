@@ -12,8 +12,9 @@ const SAMPLE_FIELDS = [
 function localizedNames(displayName, fallback) {
   const zh = typeof displayName?.['zh-CN'] === 'string' ? displayName['zh-CN'].trim() : ''
   const en = typeof displayName?.['en-US'] === 'string' ? displayName['en-US'].trim() : ''
-  const name = zh || fallback || en
-  return name ? { 'zh-CN': name, ...(en ? { 'en-US': en } : {}) } : undefined
+  const fr = typeof displayName?.['fr-FR'] === 'string' ? displayName['fr-FR'].trim() : ''
+  const name = zh || fallback || en || fr
+  return name ? { 'zh-CN': name, ...(en ? { 'en-US': en } : {}), ...(fr ? { 'fr-FR': fr } : {}) } : undefined
 }
 
 export function loadBeszelConfig(file) {

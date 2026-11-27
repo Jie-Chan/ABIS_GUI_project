@@ -34,11 +34,13 @@
   "filters": {
     "requestPlaceholder": "Enter the full request ID",
     "applicantPlaceholder": "Enter the full applicant ID",
+    "relatedRequestIds": "Related request IDs",
     "timeRange": "Time range",
-    "modality": "Modality",
     "expand": "More filters",
-    "collapse": "Fewer filters",
+    "collapse": "Hide filters",
     "withCount": "{label} ({count})",
+    "publicationHint": "Filter available only for asynchronous ABIS calls.",
+    "publicationHintLabel": "Publication status filter information",
     "disabled": "Unavailable"
   },
   "list": {
@@ -46,8 +48,7 @@
     "relatedRequests": "Showing requests linked to this enrollment change",
     "allApplicantRequests": "View all requests for this applicant",
     "empty": "No matching requests",
-    "searchFailed": "Search failed. Please try again.",
-    "exportTip": "Export all log fields for the current search"
+    "searchFailed": "Search failed. Please try again."
   },
   "duration": { "total": "Total request duration", "elapsed": "Elapsed time", "handling": "ABIS processing time", "exportTotal": "Total duration" },
   "detail": {
@@ -56,21 +57,18 @@
     "copyId": "Copy request ID",
     "idCopied": "Request ID copied",
     "copyFailed": "Could not copy the request ID. Select it to copy manually.",
-    "publicationStatus": "Response publication status",
     "businessResult": "Result summary",
     "callMode": "Request mode",
     "historicalError": "Previous error",
     "showEvent": "View event",
-    "reviewGuide": "Check the ABIS logs using the request ID, applicant ID, and received time.",
+    "reviewGuide": "Check the ABIS logs using the request ID, the applicant ID, and the time the request was received.",
     "collectionDelayed": "Some log entries may still be arriving",
     "collectionDelayedDetail": "The status reflects the available entries. Late entries cannot overwrite request metadata or confirmed results.",
     "attempt": "ABIS call attempt",
     "selectAttempt": "Select an ABIS call attempt",
     "process": "Processing",
     "messages": "Request and response",
-    "images": "Image comparison",
-    "operation": "{modality} {api}",
-    "spacedOperation": "{modality} {api}"
+    "images": "Image comparison"
   },
   "summary": {
     "actions": { "enrollment": "Enrollment", "identification": "Deduplication", "delete": "Deletion", "comparison": "Comparison", "verification": "Verification", "other": "Request" },
@@ -96,19 +94,53 @@
   "eventStatuses": { "STARTED": "Started", "SUCCESS": "Succeeded", "FAILED": "Failed" },
   "events": {
     "timeline": "Processing timeline",
-    "received": "Receive request",
-    "processing": "Process request",
-    "responded": "Send response",
+    "received": "Request reception",
+    "processing": "Request processing",
+    "responded": "Response delivery",
     "payload": "Applicant ID: {userId} · API type: {api}",
     "caller": "Caller: {caller}",
     "errorCode": "Error code",
-    "observedAt": "Collected at {time}. Event order and durations use the occurrence time.",
+    "failureReason": "Failure reason",
+    "observedAt": "Collected at {time}. Event order and durations are based on when the events occurred.",
     "startedAt": "Started at {time}",
     "endedAt": "Ended at {time}",
-    "missingReceived": "No request receipt recorded.",
+    "missingReceived": "No record of the request being received.",
     "missingResponded": "No record of a response being sent.",
     "notApplicable": "This stage does not run for the request.",
-    "empty": "No events have been collected for this stage."
+    "empty": "No events recorded for this stage. Missing entries alone cannot establish the request result."
+  },
+  "syncTimeline": {
+    "receivedStatus": "Received",
+    "respondedStatus": "Sent",
+    "responseSent": "Response sent",
+    "actionCompleted": "{action} completed",
+    "outcomeUnconfirmed": "Processing outcome unconfirmed",
+    "abisRespondedStatus": "ABIS responded",
+    "unrecordedStatus": "Not recorded",
+    "lastConfirmed": "Last confirmed step: {step}",
+    "businessStartMissing": "Processing start not recorded",
+    "startMissing": "Start time not recorded",
+    "endMissing": "End time not recorded",
+    "processingTimesMissing": "Processing timestamps not recorded",
+    "responseMissing": "Response not recorded",
+    "responseTimeMissing": "Response send time not recorded",
+    "httpStatus": "HTTP status",
+    "businessDuration": "Business processing time: {duration}",
+    "stepDuration": "Duration: {duration}",
+    "elapsed": "Processing time elapsed: {duration}",
+    "businessCode": "Business code",
+    "serviceCall": "{modality} service call",
+    "candidateCount": "Candidates",
+    "candidates": "{count}",
+    "deletedCount": "Records deleted",
+    "deletedFace": "{count} (face)",
+    "deletedFinger": "{count} (fingerprint)",
+    "deletedRecords": "{count}",
+    "similarity": "Similarity score",
+    "featureExtraction": "Feature extraction call",
+    "identification": "Deduplication processing",
+    "stepStarted": "Processing started",
+    "stepEnded": "Processing ended"
   },
   "messages": {
     "request": "Request parameters",
@@ -116,7 +148,11 @@
     "requestJson": "ABIS request JSON",
     "responseJson": "ABIS response JSON",
     "missingRequest": "No request parameters recorded",
-    "missingResponse": "No response body recorded"
+    "missingResponse": "No response body recorded",
+    "copy": "Copy",
+    "copyLabel": "Copy {message}",
+    "copied": "Message copied",
+    "copyFailed": "Could not copy the message"
   },
   "comparison": {
     "title": "Deduplication image comparison",
@@ -126,7 +162,7 @@
     "probeOption": "Probe {number}",
     "candidateControls": "Select a candidate image",
     "candidateOption": "Candidate {number}",
-    "imageSource": "Images show the current enrolled samples",
+    "imageSource": "These images show the currently enrolled samples",
     "probeImage": "Probe image",
     "candidateImage": "Candidate image",
     "responseOrigin": "From this response",
@@ -141,11 +177,10 @@
     "zoom": "Enlarge {title}",
     "loading": "Loading image…",
     "missing": "No image available",
-    "deleted": "Image deleted or unavailable",
+    "deleted": "Image deleted or not found",
     "failed": "Could not load the image",
     "reload": "Reload",
     "reloadImage": "Reload {title}",
-    "userId": "Applicant ID: ",
-    "closePreview": "Close preview"
+    "userId": "Applicant ID: "
   }
 }

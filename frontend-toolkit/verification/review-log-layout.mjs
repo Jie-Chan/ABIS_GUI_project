@@ -8,8 +8,8 @@ page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()
 const pass=s=>{checks.push(s);console.log('PASS',s)},button=name=>page.getByRole('button',{name,exact:true}),loaded=()=>page.waitForFunction(()=>!document.querySelector('.el-loading-mask,.el-button.is-loading'))
 const drawer=page.getByRole('dialog',{name:'请求详情',exact:true}),app=page.getByRole('dialog',{name:'申请人详情',exact:true})
 const navigateMonitor=async label=>{await button('监控').click();await page.getByRole('menuitem',{name:label,exact:true}).click();await loaded()}
-const open=async n=>{await page.locator('.request-table .el-table__row').filter({hasText:`REQ-${String(n).padStart(8,'0')}`}).first().click();await drawer.waitFor()}
-const close=async()=>{await drawer.getByRole('button',{name:'关闭',exact:true}).click();await drawer.waitFor({state:'hidden'})}
+const open=async n=>{await page.locator('.request-table .el-table__row').filter({hasText:`REQ-${String(n).padStart(8,'0')}`}).first().getByRole('button', { name: '查看详情', exact: true }).click();await drawer.waitFor()}
+const close=async()=>{await drawer.locator('.el-drawer__close-btn').click();await drawer.waitFor({state:'hidden'})}
 const top=()=>drawer.locator('.stage-timeline > .timeline-step > .request-stage > .stage-toggle')
 try{
  await page.goto(`${base}/login`);await page.locator('.login-content input').nth(0).fill('admin');await page.locator('.login-content input').nth(1).fill('admin123');await button('登录').click();await page.waitForURL('**/monitor');await loaded()

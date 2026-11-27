@@ -1,17 +1,19 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import { stubHealth } from './host-overview-fixture.mjs'
 import { fileURLToPath } from 'node:url'
 
 const base=new URL(process.env.ABIS_PREVIEW_URL||'http://127.0.0.1:5186').origin
 const out=process.env.ABIS_QA_OUTPUT_DIR||fileURLToPath(new URL('./qa-output/timing-20261117/',import.meta.url))
 await fs.mkdir(out,{recursive:true});await fs.rm(`${out}/failure.png`,{force:true})
 const browser=await chromium.launch(),page=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN',timezoneId:'Asia/Shanghai',reducedMotion:'reduce',acceptDownloads:true})
+const healthEndpoint = await stubHealth(page, base)
 page.setDefaultTimeout(10000)
 const checks=[],measurements=[],errors=[],backendRequests=[];let failure=null,paused=false
 const timingModuleUrls = {}
 page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-page.on('request',r=>{const u=new URL(r.url());if(['/src/api/index.js','/src/api/adapters/mock.js'].includes(u.pathname))timingModuleUrls[u.pathname]=u.href;if(['xhr','fetch'].includes(r.resourceType())&&(u.origin!==base||/^\/(abis-admin|admin-api)(\/|$)/.test(u.pathname)))backendRequests.push(r.url())})
+page.on('request',r=>{const u=new URL(r.url());if(['/src/api/index.js','/src/api/adapters/mock.js'].includes(u.pathname))timingModuleUrls[u.pathname]=u.href;if(['xhr','fetch'].includes(r.resourceType())&&u.origin + u.pathname !== healthEndpoint && (u.origin!==base||/^\/(abis-admin|admin-api)(\/|$)/.test(u.pathname)))backendRequests.push(r.url())})
 const button=name=>page.getByRole('button',{name,exact:true}),table=()=>page.locator('.request-table'),body=()=>table().locator('.el-table__body-wrapper .el-scrollbar__wrap'),row=id=>table().locator('.el-table__row').filter({hasText:id}),duration=id=>row(id).locator('.duration-value'),requestInput=()=>page.locator('.log-request-filter input'),userInput=()=>page.locator('.log-user-filter input'),log=page.getByRole('dialog',{name:'请求详情',exact:true})
 const pass=name=>{checks.push(name);console.log('PASS',name)}
 const nativeYield=()=>new Promise(r=>setTimeout(r,0))

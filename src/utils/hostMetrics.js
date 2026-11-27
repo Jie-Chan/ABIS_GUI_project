@@ -1,7 +1,21 @@
-const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2, useGrouping: false })
-const rateDecimal = new Intl.NumberFormat('zh-CN', {
-  minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false,
-})
+import { locale } from '../locales/index.js'
+
+const numberFormats = new Map()
+
+function formatDecimal(value, minimumFractionDigits = 0, maximumFractionDigits = 2) {
+  const language = locale.value
+  const key = `${language}:${minimumFractionDigits}:${maximumFractionDigits}`
+  if (!numberFormats.has(key)) {
+    numberFormats.set(key, new Intl.NumberFormat(language, { minimumFractionDigits, maximumFractionDigits, useGrouping: false }))
+  }
+  return numberFormats.get(key).format(value)
+}
+
+function withUnit(text, unit) {
+  if (!unit) return text
+  const space = locale.value === 'fr-FR' ? '\u00a0' : unit === '%' ? '' : ' '
+  return `${text}${space}${unit}`
+}
 
 export function rateUnit(value) {
   if (value >= 1024 ** 2) return { label: 'MiB/s', divisor: 1024 ** 2 }
@@ -11,14 +25,22 @@ export function rateUnit(value) {
 
 export function formatMetric(value, unit = '') {
   if (!Number.isFinite(value)) return '—'
-  const text = value > 0 && value < 0.01 ? '<0.01' : number.format(value)
-  return unit && unit !== '%' ? `${text} ${unit}` : `${text}${unit}`
+  const text = value > 0 && value < 0.01 ? `<${formatDecimal(0.01)}` : formatDecimal(value)
+  return withUnit(text, unit)
 }
 
 export function formatRate(value) {
   if (!Number.isFinite(value)) return '—'
   const { label, divisor } = rateUnit(value)
-  return divisor === 1 ? formatMetric(value, label) : `${rateDecimal.format(value / divisor)} ${label}`
+  return divisor === 1 ? formatMetric(value, label) : withUnit(formatDecimal(value / divisor, 2, 2), label)
+}
+
+export function formatCpuTick(value, { ticks, fractionDigits }) {
+  if (fractionDigits > 6) {
+    const [mantissa, exponent] = value.toExponential(1).split('e')
+    return withUnit(`${formatDecimal(Number(mantissa), 1, 1)}e${exponent}`, '%')
+  }
+  return withUnit(formatDecimal(value, ticks.at(-1) < 1 ? fractionDigits : 0, fractionDigits), '%')
 }
 
 export function containerCpuAxis(peak) {

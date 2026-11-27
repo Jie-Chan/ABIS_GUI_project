@@ -34,11 +34,13 @@
   "filters": {
     "requestPlaceholder": "输入完整业务请求 ID",
     "applicantPlaceholder": "输入完整申请人 ID",
+    "relatedRequestIds": "关联请求 ID",
     "timeRange": "时间范围",
-    "modality": "生物模态",
     "expand": "更多筛选",
     "collapse": "收起筛选",
     "withCount": "{label}（{count}）",
+    "publicationHint": "仅在异步调用 ABIS 时可筛选",
+    "publicationHintLabel": "发布状态筛选说明",
     "disabled": "不可选"
   },
   "list": {
@@ -46,8 +48,7 @@
     "relatedRequests": "当前显示本次入库变更关联的请求",
     "allApplicantRequests": "查看该申请人全部日志",
     "empty": "暂无匹配记录",
-    "searchFailed": "查询失败，请重试",
-    "exportTip": "导出当前查询的全部日志字段"
+    "searchFailed": "查询失败，请重试"
   },
   "duration": { "total": "请求总耗时", "elapsed": "已用时", "handling": "ABIS 接口处理耗时", "exportTotal": "总耗时" },
   "detail": {
@@ -56,7 +57,6 @@
     "copyId": "复制请求 ID",
     "idCopied": "请求 ID 已复制",
     "copyFailed": "复制失败，请选择请求 ID 手动复制",
-    "publicationStatus": "响应发布状态",
     "businessResult": "业务结果摘要",
     "callMode": "调用方式",
     "historicalError": "历史异常",
@@ -68,9 +68,7 @@
     "selectAttempt": "选择 ABIS 调用尝试",
     "process": "处理过程",
     "messages": "接口报文",
-    "images": "图像比对",
-    "operation": "{modality}{api}",
-    "spacedOperation": "{modality} {api}"
+    "images": "图像比对"
   },
   "summary": {
     "actions": { "enrollment": "注册", "identification": "查重", "delete": "删除", "comparison": "比对", "verification": "核验", "other": "业务处理" },
@@ -102,13 +100,47 @@
     "payload": "申请人 ID：{userId} · 接口类型：{api}",
     "caller": "调用方：{caller}",
     "errorCode": "错误码",
+    "failureReason": "失败原因",
     "observedAt": "采集时间 {time}，排序与耗时仍使用事件发生时间。",
     "startedAt": "开始 {time}",
     "endedAt": "结束 {time}",
     "missingReceived": "暂无接收请求记录。",
     "missingResponded": "暂无发送响应记录。",
     "notApplicable": "该阶段确定不会执行。",
-    "empty": "暂无采集到的 Event，不据此推断业务结果。"
+    "empty": "此阶段暂无事件记录，无法仅据此判断请求结果。"
+  },
+  "syncTimeline": {
+    "receivedStatus": "已接收",
+    "respondedStatus": "已发送",
+    "responseSent": "已发送响应",
+    "actionCompleted": "{action}完成",
+    "outcomeUnconfirmed": "业务结果未确认",
+    "abisRespondedStatus": "ABIS 已响应",
+    "unrecordedStatus": "未记录",
+    "lastConfirmed": "最后确认：{step}",
+    "businessStartMissing": "业务开始未记录",
+    "startMissing": "开始时间未记录",
+    "endMissing": "结束时间未记录",
+    "processingTimesMissing": "处理时间未记录",
+    "responseMissing": "响应未记录",
+    "responseTimeMissing": "响应发送时间未记录",
+    "httpStatus": "HTTP 状态",
+    "businessDuration": "业务耗时 {duration}",
+    "stepDuration": "耗时 {duration}",
+    "elapsed": "处理已用时 {duration}",
+    "businessCode": "业务码",
+    "serviceCall": "调用{modality}服务",
+    "candidateCount": "候选",
+    "candidates": "{count} 条",
+    "deletedCount": "已删除",
+    "deletedFace": "{count} 条人脸记录",
+    "deletedFinger": "{count} 条指纹记录",
+    "deletedRecords": "{count} 条记录",
+    "similarity": "相似度",
+    "featureExtraction": "特征提取调用",
+    "identification": "查重处理",
+    "stepStarted": "开始处理",
+    "stepEnded": "处理结束"
   },
   "messages": {
     "request": "请求参数",
@@ -116,7 +148,11 @@
     "requestJson": "ABIS 请求 JSON",
     "responseJson": "ABIS 响应 JSON",
     "missingRequest": "暂无请求参数记录",
-    "missingResponse": "暂无响应正文记录"
+    "missingResponse": "暂无响应正文记录",
+    "copy": "复制",
+    "copyLabel": "复制{message}",
+    "copied": "已复制报文",
+    "copyFailed": "复制报文失败"
   },
   "comparison": {
     "title": "查重图像比对",
@@ -145,7 +181,6 @@
     "failed": "图像加载失败",
     "reload": "重新加载",
     "reloadImage": "{title}重新加载",
-    "userId": "申请人 ID：",
-    "closePreview": "关闭预览"
+    "userId": "申请人 ID："
   }
 }

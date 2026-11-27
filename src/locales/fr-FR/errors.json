@@ -1,0 +1,81 @@
+{
+  "network": "Impossible de joindre le service d’administration. Vérifiez la connexion et réessayez.",
+  "timeout": "Le délai de réponse est dépassé. Réessayez dans un instant.",
+  "http": "Échec de la requête (HTTP {status})",
+  "operationFailed": "L’opération a échoué. Réessayez dans un instant.",
+  "staleData": "Données non actualisées",
+  "refreshDetail": "{summary} : {reason}",
+  "forms": {
+    "login": "Échec de la connexion. Réessayez dans un instant.",
+    "loginCredentials": "Nom d’utilisateur ou mot de passe incorrect",
+    "loginUnavailable": "Compte introuvable ou désactivé",
+    "account": "Impossible d’enregistrer le compte. Réessayez dans un instant.",
+    "password": "Impossible de modifier le mot de passe. Réessayez dans un instant."
+  },
+  "logs": {
+    "query": "Impossible de charger les journaux des requêtes",
+    "stale": "Les journaux n’ont pas été actualisés",
+    "serverTime": "Les journaux n’ont pas été actualisés : l’heure du serveur est invalide ou manquante",
+    "offline": "Les journaux n’ont pas été actualisés : la connexion réseau est interrompue",
+    "detail": "Impossible de charger le détail de la requête. Réessayez."
+  },
+  "thresholds": {
+    "load": "Impossible de charger les seuils. Actualisez la page. {reason}",
+    "save": "Impossible d’enregistrer les seuils. Réessayez dans un instant.",
+    "pending": "Configuration à confirmer"
+  },
+  "keys": {
+    "INVALID_CREDENTIALS": "Nom d’utilisateur ou mot de passe incorrect",
+    "UNAUTHENTICATED": "Votre session a expiré. Reconnectez-vous.",
+    "FORBIDDEN": "Vous n’êtes pas autorisé à effectuer cette opération",
+    "NOT_FOUND": "Enregistrement introuvable",
+    "VALIDATION_ERROR": "Les paramètres de la requête sont invalides. Vérifiez-les et réessayez.",
+    "CONFLICT": "L’opération est incompatible avec les données actuelles. Actualisez la page et réessayez.",
+    "TOO_MANY_REQUESTS": "Trop de requêtes. Réessayez dans un instant.",
+    "INTERNAL_ERROR": "Le service ne peut pas traiter la requête pour le moment. Réessayez dans un instant.",
+    "THRESHOLD_READBACK_FAILED": "Les modifications des seuils ont été soumises. Les valeurs actuelles restent à confirmer. Actualisez la page pour les vérifier avant tout nouvel envoi."
+  },
+  "permissions": {
+    "monitoring": "Vous n’avez pas accès à la supervision.",
+    "applicants": "Vous n’avez pas accès aux dossiers des demandeurs.",
+    "images": "Vous n’avez pas accès aux images."
+  },
+  "operations": {
+    "login": {
+      "UNAUTHENTICATED": "Nom d’utilisateur ou mot de passe incorrect",
+      "FORBIDDEN": "Ce compte ne peut pas se connecter. Contactez l’administrateur."
+    },
+    "changePassword": { "INVALID_CREDENTIALS": "Le mot de passe actuel est incorrect" },
+    "account": { "NOT_FOUND": "Compte introuvable" },
+    "applicant": { "NOT_FOUND": "Demandeur introuvable ou retiré de la base" },
+    "image": { "NOT_FOUND": "Image enrôlée introuvable" },
+    "log": { "NOT_FOUND": "Journal de la requête introuvable" },
+    "comparison": { "NOT_FOUND": "Images de comparaison de la requête introuvables" },
+    "logExport": { "INTERNAL_ERROR": "Échec de l’export des journaux. Réessayez dans un instant." },
+    "auditExport": { "INTERNAL_ERROR": "Échec de l’export du journal d’audit. Réessayez dans un instant." },
+    "monitorHealth": { "INTERNAL_ERROR": "Impossible de charger l’état des services" },
+    "hostResources": { "INTERNAL_ERROR": "Impossible de charger les ressources des hôtes" }
+  },
+  "response": {
+    "businessCode": "La réponse de l’API d’administration ne contient pas de champ code valide",
+    "businessData": "La réponse de l’API d’administration ne contient pas d’objet data valide",
+    "operationUnconfirmed": "Le serveur n’a pas confirmé la réussite de l’opération",
+    "list": "Les champs items ou total de la liste sont invalides ou manquants",
+    "account": "La réponse d’authentification ne contient pas de compte ou de rôle valide",
+    "token": "La réponse de connexion ne contient pas de jeton",
+    "accountDeletion": "Le serveur n’a pas confirmé la suppression du compte",
+    "applicantId": "L’ID reçu ne correspond pas au demandeur sélectionné",
+    "applicantChanges": "Le champ changes du dossier du demandeur est invalide",
+    "changeApplicantId": "L’ID demandeur de l’historique d’enrôlement ne correspond pas au demandeur sélectionné",
+    "logMissingId": "L’ID de requête est absent de l’entrée du journal",
+    "logId": "L’ID de requête reçu ne correspond pas à l’entrée sélectionnée",
+    "comparisonId": "L’ID de requête de la comparaison d’images ne correspond pas à l’entrée sélectionnée",
+    "comparisonModality": "La réponse de comparaison d’images ne contient pas de modalité valide",
+    "comparisonCandidates": "La réponse de comparaison d’images ne contient pas de résultats candidats valides",
+    "exportFile": "L’API d’export n’a pas renvoyé de fichier valide",
+    "exportJson": "L’API d’export a renvoyé une réponse JSON",
+    "exportHtml": "L’API d’export a renvoyé une page web. Vérifiez l’adresse de l’API d’administration.",
+    "hostDirectory": "Impossible de charger la liste des hôtes"
+  },
+  "unavailable": "Cette fonction ne fait pas partie de l’intégration HTTP actuelle"
+}

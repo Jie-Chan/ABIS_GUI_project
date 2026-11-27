@@ -81,7 +81,7 @@ try {
     assert.ok(geometry.scrollWidth <= width + 1)
     await shot(`login-${width}-${height}`)
     visualReview.push({ viewport: { width, height }, screenshot: `login-${width}-${height}.png`, review: 'Compare the local nose/lips/chin and fading upper/lower ends against docs/开发文档及参考/20261116-ABIS登录页设计示意.png; keep edge textures away from fields. No SVG path-string assertion.' })
-    await button('登录').click(); await content.getByText('请输入用户名与密码', { exact: true }).waitFor()
+    await button('登录').click(); await content.getByText('请输入用户名', { exact: true }).waitFor(); await content.getByText('请输入密码', { exact: true }).waitFor()
     await username.fill('admin'); await password.fill('wrong-password'); await password.press('Enter')
     await content.getByText('用户名或密码错误', { exact: true }).waitFor()
     assert.ok(await content.getByRole('alert').evaluate(node => !!node.closest('form')))
@@ -94,27 +94,32 @@ try {
   const headings = await table().locator('.el-table__header th').allTextContents()
   const modalityColumn = headings.findIndex(text => text.trim() === '模态') + 1
   const operationColumn = headings.findIndex(text => text.trim() === '接口类型') + 1
-  assert.ok(modalityColumn > 0 && operationColumn === modalityColumn + 1)
+  const sourceIpColumn = headings.findIndex(text => text.trim() === '请求来源 IP') + 1
+  const publicationColumn = headings.findIndex(text => text.trim() === '发布状态') + 1
+  assert.ok(modalityColumn > 0 && operationColumn === modalityColumn + 1 && sourceIpColumn > 0 && publicationColumn > 0)
   for (const [id, operation, mode] of [['REQ-00000001', '注册', '异步'], ['REQ-00000013', '删除', '同步']]) {
     const row = table().locator('.el-table__row').filter({ hasText: id })
     assert.equal((await row.locator(`td:nth-child(${modalityColumn})`).innerText()).trim(), '人脸')
     const cell = row.locator(`td:nth-child(${operationColumn})`)
     assert.equal((await cell.innerText()).trim(), operation); assert.equal(await cell.locator('small,.el-tag').count(), 0)
     await openLog(id)
-    assert.equal((await summaryValue('接口类型').innerText()).trim(), `人脸${operation}`)
+    assert.equal((await summaryValue('模态').innerText()).trim(), '人脸')
+    assert.equal((await summaryValue('接口类型').innerText()).trim(), operation)
+    assert.equal((await summaryValue('请求来源 IP').innerText()).trim(), (await row.locator(`td:nth-child(${sourceIpColumn})`).innerText()).trim())
     const modeCell = summaryValue('调用方式')
-    assert.equal((await modeCell.innerText()).trim(), mode); assert.equal(await modeCell.getAttribute('colspan'), '3')
-    const rows = await log.locator('.request-summary tr').allTextContents()
-    assert.ok(rows.findIndex(text => text.includes('调用方式')) === rows.findIndex(text => text.includes('接收时间')) + 1)
+    assert.equal((await modeCell.innerText()).trim(), mode)
+    assert.equal(await summaryValue('接收时间').evaluate(cell => cell.nextElementSibling?.textContent.trim()), '调用方式')
     if (mode === '同步') {
       await page.setViewportSize({ width: 1280, height: 720 }); await paint()
       for (const name of ['接收请求', '业务处理', '发送响应']) await checkWithin(log.getByRole('heading', { name, exact: true }), 0, 720)
-      assert.equal(await log.locator('.request-summary th').filter({ hasText: /^响应发布状态$/ }).count(), 0)
+      assert.equal(await summaryValue('发布状态').count(), 0)
       await shot('sync-process-1280-720'); await page.setViewportSize({ width: 1422, height: 804 })
+    } else {
+      assert.equal((await summaryValue('发布状态').innerText()).trim(), (await row.locator(`td:nth-child(${publicationColumn})`).innerText()).trim())
     }
     await closeDrawer(log)
   }
-  pass('list separates modality and API; detail keeps the call mode after receipt and known-sync event titles visible at 720px height')
+  pass('list and detail agree on modality, API type, source IP and async publication; sync event titles stay visible at 720px height')
 
   // The supplemental historical record is reachable by its real request ID and
   // retains the original missing-user case alongside its unrecorded call mode.
@@ -140,7 +145,8 @@ try {
   try {
     await button('查询').click(); await loaded(); await openLog('REQ-00000001')
     assert.equal((await summaryValue('调用方式').innerText()).trim(), '未记录')
-    assert.equal((await summaryValue('接口类型').innerText()).trim(), '人脸注册')
+    assert.equal((await summaryValue('模态').innerText()).trim(), '人脸')
+    assert.equal((await summaryValue('接口类型').innerText()).trim(), '注册')
     await shot('historical-mode-unrecorded'); await closeDrawer(log)
   } finally {
     await page.evaluate(async () => { (await import('/src/api/index.js')).default.listLogs = window.qaFollowupOriginalLogs; delete window.qaFollowupOriginalLogs })
@@ -223,7 +229,7 @@ try {
   assert.equal(await preview.locator('img').evaluate(node => getComputedStyle(node).objectFit), 'contain')
   assert.match(await preview.innerText(), /U301/)
   await shot('applicant-remaining-finger-preview-624')
-  await preview.getByRole('button', { name: '关闭图像', exact: true }).click(); await preview.waitFor({ state: 'hidden' })
+  await preview.locator('.el-dialog__headerbtn').click(); await preview.waitFor({ state: 'hidden' })
   await person.getByRole('tab', { name: '入库变更记录', exact: true }).click()
   const changesPane = person.getByRole('tabpanel', { name: '入库变更记录', exact: true })
   assert.doesNotMatch(await changesPane.innerText(), /仅显示已生效的入库变更|失败请求可在日志查询/)
@@ -232,7 +238,7 @@ try {
   const changes = await page.evaluate(async () => (await (await import('/src/api/index.js')).default.getApplicant('U301')).changes)
   for (let index = 0; index < changes.length; index++) {
     const change = changes[index], row = person.locator('.enrollment-changes .el-table__row').nth(index)
-    const operation = `${change.feature === 'face' ? '人脸' : '指纹'}${change.operation}`
+    const operation = `${change.feature === 'face' ? '人脸' : '指纹'}${change.operation === 'enroll' ? '注册' : '删除'}`
     assert.equal((await row.locator('td').first().innerText()).trim(), operation)
     await row.getByRole('button', { name: '查看日志', exact: true }).click(); await page.waitForURL('**/logs?**'); await loaded()
     assert.equal(await total(), 1); assert.match(await table().locator('.el-table__row').innerText(), new RegExp(change.requestId))
@@ -258,7 +264,7 @@ try {
   await date.getByRole('button', { name: '确定', exact: true }).click(); await date.waitFor({ state: 'hidden' })
   assert.match(await controls[0].innerText(), /08:00:00/); assert.match(await controls[0].innerText(), /18:00:00/)
   await button('选择时间范围').click(); await date.getByRole('button', { name: '清空', exact: true }).click(); await date.waitFor({ state: 'hidden' })
-  await page.getByPlaceholder('输入完整账号').fill('admin')
+  await page.getByPlaceholder('输入完整用户名').fill('admin')
   for (const [label, option] of [['操作类型', '登录'], ['结果', '成功']]) {
     await field(filters, label).locator('.el-select').click(); await page.getByRole('option', { name: option, exact: true }).click()
   }
@@ -269,13 +275,13 @@ try {
     assert.equal((await row.locator('td:nth-child(6)').innerText()).trim(), '成功')
   }
   await shot('audit-aligned-filters-624'); await button('重置').click(); await loaded()
-  assert.equal(await page.getByPlaceholder('输入完整账号').inputValue(), ''); assert.equal(await total(), 64)
+  assert.equal(await page.getByPlaceholder('输入完整用户名').inputValue(), ''); assert.equal(await total(), 64)
   pass('624px audit date/operator/action/result controls align on one left edge and preserve date/time, dropdown, query and reset interactions')
 
   const workspace = page.locator('.workspace-main')
   for (const [width, height] of [[1422, 804], [1280, 720], [624, 850]]) {
     await page.setViewportSize({ width, height }); await go('/threshold')
-    const title = workspace.getByRole('heading', { name: '匹配阈值配置', exact: true })
+    const title = workspace.getByRole('heading', { name: '阈值配置', exact: true })
     assert.equal(await title.count(), 1); assert.ok(await title.evaluate(node => !!node.closest('.el-card')))
     assert.equal(await workspace.locator('.breadcrumb,.page-intro').count(), 0)
     const form = workspace.locator('.threshold-form'), fields = workspace.locator('.threshold-field')
@@ -319,7 +325,12 @@ try {
   await button('保存修改').click(); await confirmation().getByRole('button', { name: '保存', exact: true }).click(); await confirmation().waitFor({ state: 'hidden' }); await loaded()
   assert.equal(await workspace.getByText('未保存', { exact: true }).count(), 0); await go('/monitor'); await go('/threshold'); assert.deepEqual(await values(), ['61', '41'])
   await button('填入默认值').click(); assert.deepEqual(await values(), ['60', '60']); await startNavigation('/monitor'); await confirmation().waitFor()
-  await confirmation().getByRole('button', { name: '继续编辑', exact: true }).click(); await confirmation().waitFor({ state: 'hidden' }); assert.equal(new URL(page.url()).pathname, '/threshold')
+  const continueEditing = confirmation().getByRole('button', { name: '继续编辑', exact: true })
+  assert.ok(await continueEditing.evaluate(node => node === document.activeElement))
+  await page.keyboard.press('Enter')
+  await confirmation().waitFor({ state: 'hidden' })
+  assert.equal(new URL(page.url()).pathname, '/threshold')
+  assert.deepEqual(await values(), ['60', '60'])
   await startNavigation('/monitor'); await confirmation().getByRole('button', { name: '放弃修改', exact: true }).click(); await page.waitForURL('**/monitor')
   await go('/threshold'); assert.deepEqual(await values(), ['61', '41'])
   await button('填入默认值').click(); await button('保存修改').click(); await confirmation().getByRole('button', { name: '保存', exact: true }).click(); await confirmation().waitFor({ state: 'hidden' }); await loaded()

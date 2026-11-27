@@ -1,0 +1,119 @@
+{
+  "search": "Rechercher",
+  "reset": "Réinitialiser",
+  "retry": "Réessayer",
+  "close": "Fermer",
+  "queryFilters": "Filtres de recherche",
+  "detail": "Voir le détail",
+  "closePreview": "Fermer l’aperçu",
+  "all": "Tous",
+  "language": "Langue",
+  "actions": { "cancel": "Annuler", "confirm": "Confirmer", "save": "Enregistrer" },
+  "confirmationTitle": "Confirmation",
+  "exportCsv": "Exporter en CSV",
+  "exportStarted": "Export lancé",
+  "exportFailed": "Échec de l’export",
+  "queryResults": {
+    "retained": "Échec de la recherche. Les résultats de la dernière recherche réussie sont affichés.",
+    "exportScope": "Le CSV contient tous les enregistrements correspondant aux filtres de ces résultats : {filters}",
+    "condition": "{label} : {value}",
+    "unfiltered": "Aucun filtre"
+  },
+  "discardChanges": {
+    "title": "Modifications non enregistrées",
+    "accountQuestion": "Abandonner les modifications non enregistrées de ce compte ?",
+    "discard": "Abandonner les modifications",
+    "keepEditing": "Continuer la modification"
+  },
+  "thresholds": {
+    "fields": {
+      "face": "Seuil de similarité faciale pour la déduplication 1:N",
+      "finger": "Seuil de similarité des empreintes pour la déduplication 1:N"
+    },
+    "range": "Valeurs autorisées : nombres entiers de {min} à {max}",
+    "required": "Saisissez un seuil.",
+    "invalidRange": "Saisissez un nombre entier de {min} à {max}.",
+    "belowMinimum": "La valeur actuelle est {value}. Le minimum du protocole est {min}.",
+    "priority": "Le seuil fourni dans la requête est prioritaire.",
+    "saveChanges": "Enregistrer les modifications",
+    "fillDefaults": "Insérer les valeurs par défaut",
+    "unsaved": "Modifications non enregistrées",
+    "saved": "Seuils enregistrés",
+    "waitBeforeLeaving": "Attendez la fin de l’opération avant de quitter la page.",
+    "confirmSave": "Enregistrer les modifications des seuils ?",
+    "change": "{label} : {before} → {after}",
+    "confirmDiscard": "Abandonner les modifications non enregistrées des seuils ?",
+    "discardEffect": "Si vous quittez la page, les modifications apportées aux seuils seront perdues.",
+    "invalidKeys": "Clés de seuil non valides : {keys}. Clés autorisées : {allowed}.",
+    "invalidValue": "Le seuil {key} doit être un nombre entier compris entre {min} et {max}."
+  },
+  "pageTitle": {
+    "consoleName": "ABIS Console d’administration",
+    "format": "{page} - {consoleName}",
+    "routes": {
+      "login": "Connexion",
+      "monitor": "État des services",
+      "host-resources": "Ressources des hôtes",
+      "applicants": "Demandeurs",
+      "threshold": "Seuils",
+      "accounts": "Comptes",
+      "logs": "Journaux",
+      "audits": "Audit",
+      "recapture-acceptance": "Recette de réacquisition"
+    }
+  },
+  "login": {
+    "username": "Nom d’utilisateur",
+    "password": "Mot de passe",
+    "submit": "Se connecter"
+  },
+  "navigation": {
+    "label": "Navigation de la console",
+    "settings": "Paramètres",
+    "more": "Plus",
+    "accountMenu": "Menu du compte",
+    "profile": "Informations personnelles",
+    "accountTitle": "{name} ({role})",
+    "roleUnknown": "Rôle non reconnu",
+    "readOnlyRole": "Le rôle du compte n’est pas reconnu. Les données sont accessibles en lecture seule.",
+    "logoutTitle": "Déconnexion",
+    "logoutConfirm": "Voulez-vous vous déconnecter ?",
+    "logoutWarning": "Vous avez été déconnecté localement. Le serveur n’a pas confirmé la déconnexion. {reason}"
+  },
+  "passwordVisibility": {
+    "show": "Afficher le mot de passe",
+    "hide": "Masquer le mot de passe"
+  },
+  "validation": {
+    "usernameRequired": "Saisissez le nom d’utilisateur",
+    "passwordRequired": "Saisissez le mot de passe",
+    "displayNameRequired": "Saisissez le nom",
+    "roleRequired": "Sélectionnez un rôle",
+    "emailInvalid": "Saisissez une adresse e-mail valide",
+    "oldPasswordRequired": "Saisissez le mot de passe actuel",
+    "newPasswordRequired": "Saisissez le nouveau mot de passe",
+    "confirmPasswordRequired": "Saisissez à nouveau le nouveau mot de passe",
+    "passwordMinLength": "Le nouveau mot de passe doit contenir au moins {min} caractères",
+    "passwordSameAsCurrent": "Le nouveau mot de passe doit être différent du mot de passe actuel",
+    "passwordMismatch": "La confirmation ne correspond pas au nouveau mot de passe"
+  },
+  "pagination": {
+    "label": "Actions et pagination",
+    "pageSize": "Lignes par page",
+    "rowsPerPage": "{size} lignes/page"
+  },
+  "dateRange": {
+    "select": "Choisir une période",
+    "startTime": "Heure de début",
+    "endTime": "Heure de fin",
+    "startDate": "Date de début",
+    "endDate": "Date de fin",
+    "selectDate": "Choisir une date",
+    "separator": "à",
+    "clear": "Effacer",
+    "confirm": "Confirmer",
+    "incomplete": "Renseignez les dates et heures de début et de fin",
+    "invalidOrder": "La fin doit être postérieure ou égale au début",
+    "shortcuts": { "lastHour": "Dernière heure", "today": "Aujourd’hui", "last7Days": "7 derniers jours" }
+  }
+}

@@ -1,7 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
 import './styles/theme.css'
 
@@ -9,7 +8,9 @@ import App from './App.vue'
 import router from './router'
 import { SESSION_EXPIRED_EVENT, useMock } from './api/config'
 import { useAuthStore } from './stores/auth'
-import { loadConsoleDisplayConfig } from './utils/consoleDisplay'
+import { consoleDisplayConfig, loadConsoleDisplayConfig } from './utils/consoleDisplay'
+import { initializeLocale } from './locales'
+import { elementLocale } from './locales/elementPlus'
 
 const app = createApp(App)
 
@@ -24,7 +25,9 @@ if (!useMock) {
     }
   })
 }
-app.use(router)
-app.use(ElementPlus, { locale: zhCn })
-
-loadConsoleDisplayConfig().then(() => app.mount('#app'))
+loadConsoleDisplayConfig().then(() => {
+  initializeLocale(consoleDisplayConfig.locale)
+  app.use(router)
+  app.use(ElementPlus, { get locale() { return elementLocale.value } })
+  app.mount('#app')
+})

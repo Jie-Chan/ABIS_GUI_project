@@ -103,8 +103,9 @@ try {
     assert.ok(geometry.documentWidth <= width + 1)
     await shot(`login-${width}-${height}`)
     await button('登录').click()
-    const inlineError = content.getByText('请输入用户名与密码', { exact: true })
+    const inlineError = content.getByText('请输入用户名', { exact: true })
     await inlineError.waitFor()
+    await content.getByText('请输入密码', { exact: true }).waitFor()
     assert.equal(new URL(page.url()).pathname, '/login')
     if (width === 390) {
       await content.locator('input').nth(0).fill('admin'); await content.locator('input').nth(1).fill('wrong-password')
@@ -200,7 +201,7 @@ try {
   assert.equal((await descriptionValue(preview, '质量分')).trim(), thumbQuality)
   assert.equal(await preview.locator('img').getAttribute('src'), thumbSource)
   await shot('applicant-full-finger-preview')
-  await preview.getByRole('button', { name: '关闭图像', exact: true }).click(); await preview.waitFor({ state: 'hidden' })
+  await preview.locator('.el-dialog__headerbtn').click(); await preview.waitFor({ state: 'hidden' })
   await page.setViewportSize({ width: 624, height: 850 }); await paint()
   for (const hand of await person.locator('.hand-group').all()) {
     const heading = await hand.locator('h3').innerText()
@@ -214,10 +215,10 @@ try {
   await person.getByRole('tab', { name: '入库变更记录', exact: true }).click()
   assert.ok(!(await person.locator('.enrollment-changes .el-table__header th').allTextContents()).map(text => text.trim()).includes('模态'))
   const changes = await page.evaluate(async () => (await (await import('/src/api/index.js')).default.getApplicant('U301')).changes)
-  assert.ok(changes.some(row => row.feature === 'finger' && row.operation === '注册' && row.fingerCount === 8))
+  assert.ok(changes.some(row => row.feature === 'finger' && row.operation === 'enroll' && row.fingerCount === 8))
   for (let index = 0; index < changes.length; index++) {
     const change = changes[index], row = person.locator('.enrollment-changes .el-table__row').nth(index)
-    const operation = `${change.feature === 'face' ? '人脸' : '指纹'}${change.operation}`
+    const operation = `${change.feature === 'face' ? '人脸' : '指纹'}${change.operation === 'enroll' ? '注册' : '删除'}`
     assert.equal((await row.locator('td').first().innerText()).trim(), operation)
     await row.getByRole('button', { name: '查看日志', exact: true }).click(); await page.waitForURL('**/logs?**'); await loaded()
     assert.equal(await total(), 1); assert.match(await table().locator('.el-table__row').innerText(), new RegExp(change.requestId))
@@ -232,7 +233,7 @@ try {
 
   await go('/audits')
   const audit = page.getByRole('dialog', { name: '审计记录详情', exact: true })
-  for (const action of ['登录', '登出', '密码重置']) {
+  for (const action of ['登录', '退出登录', '重置密码']) {
     const row = table().locator('.el-table__row').filter({ has: page.locator('td:nth-child(4)').filter({ hasText: new RegExp(`^${action}$`) }) }).first()
     const operator = (await row.locator('td:nth-child(2)').innerText()).trim()
     await row.getByRole('button', { name: '查看详情', exact: true }).click(); await audit.waitFor()
@@ -262,7 +263,7 @@ try {
   } finally {
     await page.evaluate(async () => { (await import('/src/api/index.js')).default.listAudits = window.qa20261116OriginalAudits; delete window.qa20261116OriginalAudits })
   }
-  await page.getByPlaceholder('输入完整账号').fill('admin'); await page.getByPlaceholder('输入完整账号').press('Enter'); await loaded()
+  await page.getByPlaceholder('输入完整用户名').fill('admin'); await page.getByPlaceholder('输入完整用户名').press('Enter'); await loaded()
   assert.ok((await table().locator('.el-table__row td:nth-child(2)').allTextContents()).every(text => text.trim() === 'admin'))
   const enterCsv = await download(); assert.equal(enterCsv.trim().split(/\r?\n/).length, await total() + 1)
   await button('查询').click(); await loaded(); assert.equal(await download(), enterCsv)
@@ -274,7 +275,7 @@ try {
   const values = async () => Promise.all([thresholdInputs.nth(0).inputValue(), thresholdInputs.nth(1).inputValue()])
   const setValues = async (face, finger) => { await thresholdInputs.nth(0).fill(String(face)); await thresholdInputs.nth(0).blur(); await thresholdInputs.nth(1).fill(String(finger)); await thresholdInputs.nth(1).blur(); await paint() }
   const original = await values()
-  assert.equal(await workspace.getByRole('heading', { name: '匹配阈值配置', exact: true }).count(), 1)
+  assert.equal(await workspace.getByRole('heading', { name: '阈值配置', exact: true }).count(), 1)
   assert.equal(await workspace.locator('.breadcrumb').count(), 0)
   assert.equal(await workspace.getByText('保存后生效', { exact: true }).count(), 0)
   await workspace.getByText('调用方指定阈值时，以请求值为准。', { exact: true }).waitFor()
@@ -317,13 +318,13 @@ try {
   for (const label of ['用户名', '角色']) assert.equal(await descriptionRow(profile, label).count(), 1)
   await shot('profile-details')
   await profile.getByRole('tab', { name: '修改密码', exact: true }).click()
-  assert.equal(await profile.getByText('新密码至少 7 位', { exact: true }).count(), 1)
+  assert.equal(await profile.getByText('新密码至少包含 7 个字符', { exact: true }).count(), 1)
   await profile.getByText('修改成功后请重新登录。', { exact: true }).waitFor()
   await field(profile, '原密码').locator('input').fill('admin123')
   await field(profile, '新密码').locator('input').fill('qaPass'); await field(profile, '确认新密码').locator('input').fill('qaPass')
   await profile.getByRole('button', { name: '保存新密码', exact: true }).click()
   await field(profile, '新密码').getByRole('alert').waitFor()
-  assert.equal(await profile.getByText('新密码至少 7 位', { exact: true }).count(), 1)
+  assert.equal(await profile.getByText('新密码至少包含 7 个字符', { exact: true }).count(), 1)
   assert.equal(await confirmation().count(), 0)
   await shot('profile-password-six')
   await field(profile, '新密码').locator('input').fill('qaPass7'); await field(profile, '确认新密码').locator('input').fill('qaPass7')

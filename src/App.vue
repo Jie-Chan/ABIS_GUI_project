@@ -1,11 +1,22 @@
 <script setup>
-import en from 'element-plus/es/locale/lang/en'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import { locale } from './locales'
+import { watchEffect } from 'vue'
+import { useRoute } from 'vue-router'
+import { t } from './locales'
+import { elementLocale } from './locales/elementPlus'
+
+const route = useRoute()
+const consoleName = 'ABIS'
+
+watchEffect(() => {
+  const page = typeof route.name === 'string'
+    ? t(`common.pageTitle.routes.${route.name}`, {}, '')
+    : ''
+  document.title = page ? t('common.pageTitle.format', { page, consoleName }) : consoleName
+})
 </script>
 
 <template>
-  <el-config-provider :locale="locale === 'en-US' ? en : zhCn">
+  <el-config-provider :locale="elementLocale">
     <router-view />
   </el-config-provider>
 </template>

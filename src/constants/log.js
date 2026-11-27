@@ -13,6 +13,10 @@ export const LOG_APIS = [
   { key: 'delete', method: 'DELETE', path: '/abis/{feature}/{userId}/{delType}/{uuid}' },
 ].map(api => ({ ...api, label: logMessages.apiTypes[api.key] }))
 
+export function normalizeLogApi(api) {
+  return api === 'register' ? 'enrollment' : api
+}
+
 /** 生物模态 */
 export const LOG_FEATURES = ['face', 'finger'].map(key => ({ key, label: logMessages.modalities[key] }))
 

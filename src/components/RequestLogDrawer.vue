@@ -6,7 +6,7 @@ import RequestImageComparison from '@/components/RequestImageComparison.vue'
 import { LOG_RESULT_TAG_TYPE, PUBLICATION_TYPE } from '@/constants/log'
 import { ElMessage } from 'element-plus'
 import { t } from '@/locales'
-import { logLabel, logText } from '@/locales/logs.js'
+import { apiTypeLabel, logLabel, logText, modalityLabel } from '@/locales/logs.js'
 import { copyText } from '@/utils/clipboard'
 import { durationMs, formatDuration, requestDuration, formatLogTime, handlingStages, handlingSpan, identificationCandidateCount, isRequestComplete, projectRequest, responseForEvent, requestForAttempt, sortEvents } from '@/utils/log'
 
@@ -19,15 +19,6 @@ const selectedAttemptId = ref(null)
 const activeTab = ref('process')
 const record = computed(() => props.record ? projectRequest(props.record) : null)
 const callMode = computed(() => logLabel('modes', record.value?.mode, logText('modes.unknown')))
-const operation = computed(() => {
-  if (!record.value) return ''
-  const { api, feature } = record.value
-  const modality = logLabel('modalities', feature, '')
-  const apiType = logLabel('apiTypes', api)
-  if (!modality) return apiType
-  const key = ['comparison', 'verification', 'identification'].includes(api) ? 'detail.spacedOperation' : 'detail.operation'
-  return logText(key, { modality, api: apiType })
-})
 const duration = computed(() => record.value ? requestDuration(record.value, props.now) : null)
 const durationLabel = computed(() => logText(record.value && isRequestComplete(record.value) ? 'duration.total' : 'duration.elapsed'))
 const handlingDurations = computed(() => record.value ? handlingStages(record.value).map(stage => ({ ...handlingSpan(stage), attemptId: stage.attemptId, id: stage.instanceId })) : [])
@@ -98,7 +89,7 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
 </script>
 
 <template>
-  <el-drawer v-model="visible" :title="logText('detail.title')" size="min(920px, 100%)" class="request-log-drawer detail-drawer" :class="{ 'is-sync-request': record?.mode === 'sync' }" @opened="resetScroll">
+  <el-drawer v-model="visible" :title="logText('detail.title')" size="min(920px, 100%)" class="request-log-drawer detail-drawer" :class="{ 'is-sync-request': record?.mode === 'sync', 'has-messages-tab': activeTab === 'messages' }" @opened="resetScroll">
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon>
       <el-button link type="primary" @click="emit('retry')">{{ t('common.retry') }}</el-button>
     </el-alert>
@@ -121,7 +112,7 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
               <el-tag :type="LOG_RESULT_TAG_TYPE[record.result] || 'info'">{{ logLabel('results', record.result, logText('results.unknown')) }}</el-tag>
             </td>
             <template v-if="record.mode !== 'sync'">
-              <th>{{ logText('detail.publicationStatus') }}</th>
+              <th>{{ logText('columns.publication') }}</th>
               <td><el-tag :type="PUBLICATION_TYPE[record.publication] || 'info'">{{ logLabel('publications', record.publication, '—') }}</el-tag></td>
             </template>
           </tr>
@@ -139,16 +130,20 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
           <tr class="request-context">
             <th>{{ logText('columns.userId') }}</th>
             <td class="log-id">{{ record.userId || '—' }}</td>
+            <th>{{ logText('columns.sourceIp') }}</th>
+            <td class="log-id">{{ record.sourceIp || '—' }}</td>
+          </tr>
+          <tr class="request-context">
+            <th>{{ logText('columns.modality') }}</th>
+            <td>{{ modalityLabel(record.feature ?? record.modality) }}</td>
             <th>{{ logText('columns.apiType') }}</th>
-            <td>{{ operation }}</td>
+            <td>{{ apiTypeLabel(record.api) }}</td>
           </tr>
           <tr class="request-context">
             <th>{{ logText('columns.receivedAt') }}</th>
-            <td colspan="3">{{ formatLogTime(record.receivedAt) }}</td>
-          </tr>
-          <tr class="request-context">
+            <td>{{ formatLogTime(record.receivedAt) }}</td>
             <th>{{ logText('detail.callMode') }}</th>
-            <td colspan="3">{{ callMode }}</td>
+            <td>{{ callMode }}</td>
           </tr>
           <tr class="request-context">
             <th>{{ durationLabel }}</th>
@@ -175,10 +170,18 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
         </div>
         <el-tabs v-model="activeTab" class="request-tabs">
           <el-tab-pane :label="logText('detail.process')" name="process">
-            <RequestLogProcess ref="processRef" :record="record" :visible="visible" />
+            <RequestLogProcess
+              ref="processRef"
+              :record="record"
+              :received-at="props.record?.receivedAt ?? record.receivedAt"
+              :response-body="responseBody"
+              :business-summary="businessSummary"
+              :now="now"
+              :visible="visible"
+            />
           </el-tab-pane>
           <el-tab-pane :label="logText('detail.messages')" name="messages" lazy>
-            <RequestLogMessages v-if="visible" :key="record.requestId" :record="record" :visible="visible" :request-body="requestBody" :response-body="responseBody" :selected-response="selectedResponse" :response-count="responses.length" />
+            <RequestLogMessages v-if="visible" :key="record.requestId" :request-body="requestBody" :response-body="responseBody" :selected-response="selectedResponse" :response-count="responses.length" />
           </el-tab-pane>
           <el-tab-pane v-if="record.api === 'identification'" :label="logText('detail.images')" name="images" lazy>
             <RequestImageComparison v-if="visible" :key="record.requestId" :active="activeTab === 'images'" :record="record" :response-body="responseBody" />
@@ -187,17 +190,17 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
       </div>
     </template>
     <el-skeleton v-else-if="loading" :rows="5" animated />
-    <template #footer><el-button @click="visible = false">{{ t('common.close') }}</el-button></template>
   </el-drawer>
 </template>
 
 <style scoped>
-:global(.request-log-drawer.is-sync-request .el-drawer__header) { padding-top: 16px; }
-.is-sync-request .request-summary { margin-bottom: 12px; }.is-sync-request .request-summary th,.is-sync-request .request-summary td { padding-top: 4px; padding-bottom: 4px; }.is-sync-request .request-tabs :deep(.el-tabs__content) { padding: 10px 16px; }
+:global(.request-log-drawer .el-drawer__header) { padding-block: 16px 12px; border-bottom: 1px solid var(--abis-border); }
+:global(.request-log-drawer .el-drawer__title) { font-size: 18px; font-weight: 600; }
+.is-sync-request .request-summary th,.is-sync-request .request-summary td { padding-top: 4px; padding-bottom: 4px; }.is-sync-request .request-tabs :deep(.el-tabs__content) { padding: 10px 16px; }
 :global(.request-log-drawer .el-drawer__body) { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .request-summary, .request-tabs :deep(.el-tabs__header), .response-choice, .request-detail-region > .el-alert { flex-shrink: 0; }
 .log-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
-.request-summary { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0 0 20px; font-size: 13px; }
+.request-summary { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0 0 12px; font-size: 13px; }
 .label-column { width: 146px; }.request-summary th,.request-summary td { padding: 9px 12px; border: 1px solid var(--abis-border); text-align: left; line-height: 1.7; overflow-wrap: anywhere; }.request-summary th { background: #f7f9fc; color: #5b6b82; font-weight: 500; }
 .request-context th,.request-context td { padding-block: 5px; }
 .business-summary-row td { background: #f9fbfd; }
@@ -214,14 +217,25 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
 .request-tabs { display: flex; flex-direction: column; min-width: 0; min-height: 0; }.request-tabs :deep(.el-tabs__item) { font-size: 14px; }
 @media(max-height:600px) {
   .request-summary th,.request-summary td { padding-top: 4px; padding-bottom: 4px; }
-  .request-summary { margin-bottom: 12px; }
 }
 @media(max-width:600px) {
+  :global(.request-log-drawer .el-drawer__body) { overflow-y: auto; }
+  .request-detail-region { flex-shrink: 0; }
   .request-summary colgroup { display: none; }.request-summary tr { display: grid; grid-template-columns: 100px minmax(0,1fr); }.request-summary th,.request-summary td { padding: 8px; }.request-summary th { grid-column: 1; }.request-summary td { grid-column: 2; }
 }
 </style>
 
 <style scoped>
+.has-messages-tab .request-tabs :deep(.el-tabs__content) { overflow: hidden; }
+@media (min-width:601px) and (min-height:701px) {
+  .has-messages-tab .request-detail-region, .has-messages-tab .request-tabs { flex: 1; }
+  .has-messages-tab .request-tabs :deep(.el-tabs__content),
+  .has-messages-tab .request-tabs :deep(#pane-messages) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+}
+@media (max-height:700px) {
+  :global(.request-log-drawer.has-messages-tab .el-drawer__body) { overflow-y: auto; }
+  .has-messages-tab .request-detail-region { flex-shrink: 0; }
+}
 @media(min-width:601px) {
  .is-image-tab,.is-image-tab .request-tabs { flex: 1; }
  .is-image-tab .request-tabs :deep(.el-tabs__content) { flex: 1; padding: 12px 16px; }
@@ -229,6 +243,5 @@ function resetScroll() { summaryRef.value?.closest('.el-drawer__body')?.scrollTo
 }
 @media(min-width:601px) and (max-height:820px) {
  .request-summary th,.request-summary td { padding-top: 5px; padding-bottom: 5px; line-height: 1.6; }
- .request-summary { margin-bottom: 16px; }
 }
 </style>

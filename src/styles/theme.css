@@ -11,6 +11,7 @@
   --abis-table-header-text: #65748c;
   --abis-table-border: #e9edf4;
   --abis-table-cell-padding: 16px;
+  --abis-monitor-control-height: 32px;
   --el-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
   --el-color-primary: #3268e8;
   --el-color-primary-light-3: #7095ef;
@@ -54,13 +55,18 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .el-tag { border-color: transparent; font-weight: 500; }
 .el-tag.el-tag--primary { --el-tag-text-color: #2357ba; --el-tag-bg-color: #ebf0fd; }
 .el-alert { border-radius: 6px; }
+.el-alert--error {
+  --el-color-error: var(--el-color-danger);
+  --el-color-error-light-9: var(--el-color-danger-light-9);
+}
 .el-alert__title { line-height: 1.7; }
+.query-export-scope { max-width: min(640px, calc(100vw - 32px)); overflow-wrap: anywhere; }
 
 .abis-shell .el-card { border: 1px solid var(--abis-border); border-radius: 8px; box-shadow: 0 2px 8px rgb(26 48 81 / 2%); }
 .abis-shell .el-card__header { padding: 20px 24px; font-weight: 600; font-size: 16px; border-color: var(--abis-border); }
 .abis-shell .el-card__body { padding: 24px; }
 .abis-shell .history-range {
-  min-height: 32px;
+  min-height: var(--abis-monitor-control-height);
   min-width: 108px;
   max-width: 100%;
   padding: 4px 8px;
@@ -129,15 +135,16 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .abis-shell .filters .el-date-editor { max-width: 100%; }
 .record-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .record-count { color: #718096; font-size: 12px; font-weight: 400; white-space: nowrap; }
-.settings-menu .el-dropdown-menu { padding: 6px; border-radius: 8px; }
-.settings-menu .el-dropdown-menu__item { height: 42px; gap: 10px; margin: 2px 0; padding: 0 14px; border-radius: 5px; color: #435572; font-size: 13px; }
-.settings-menu .el-dropdown-menu__item.is-active { color: #3268e8; background: #edf3ff; font-weight: 600; }
-.settings-menu .el-dropdown-menu__item:hover { background: #f1f5fc; }
-.monitor-menu.el-popper { box-sizing: border-box; width: 168px; max-width: calc(100vw - 16px); border-color: var(--abis-border); border-radius: 8px; background: #fff; }
-.monitor-menu .el-dropdown-menu { margin: 0; padding: 4px; border-radius: 8px; background: #fff; }
-.monitor-menu .el-dropdown-menu__item { min-height: 44px; padding: 0 12px; gap: 10px; border-radius: 6px; color: var(--el-text-color-regular); }
-.monitor-menu .el-dropdown-menu__item:not(.is-disabled):is(:hover, :focus-visible) { background: #f4f6f9; color: var(--el-text-color-regular); }
-.monitor-menu .el-dropdown-menu__item.is-active:not(.is-disabled) { background: #edf3ff; color: var(--el-color-primary-dark-2); font-weight: 600; }
+:is(.monitor-menu, .settings-menu).el-popper { width: max-content; min-width: 120px; max-width: calc(100vw - 16px); border-color: var(--abis-border); border-radius: 8px; background: #fff; }
+:is(.monitor-menu, .settings-menu).el-popper:lang(en) { min-width: 136px; }
+:is(.monitor-menu, .settings-menu).el-popper:lang(fr) { min-width: 184px; }
+:is(.monitor-menu, .settings-menu) .el-dropdown-menu { margin: 0; padding: 4px; border-radius: 8px; background: #fff; }
+:is(.monitor-menu, .settings-menu) .el-dropdown-menu__item { justify-content: center; min-height: 40px; padding: 6px 8px; gap: 8px; border-radius: 6px; color: var(--el-text-color-regular); font-size: 14px; line-height: 20px; }
+:is(.monitor-menu, .settings-menu):is(:lang(en), :lang(fr)) .el-dropdown-menu__item { justify-content: flex-start; text-align: start; }
+:is(.monitor-menu, .settings-menu) .el-dropdown-menu__item > .ui-icon { flex-shrink: 0; }
+:is(.monitor-menu, .settings-menu) .el-dropdown-menu__item > span { white-space: normal; overflow-wrap: anywhere; }
+:is(.monitor-menu, .settings-menu) .el-dropdown-menu__item:not(.is-disabled):is(:hover, :focus-visible) { background: #f4f6f9; color: var(--el-text-color-regular); }
+:is(.monitor-menu, .settings-menu) .el-dropdown-menu__item.is-active:not(.is-disabled) { background: #edf3ff; color: var(--el-color-primary-dark-2); font-weight: 600; }
 .el-dialog { max-width: calc(100vw - 32px); padding: 24px; border-radius: 10px; }
 .el-dialog__header { margin-bottom: 12px; }
 .el-dialog__title, .el-message-box__title { font-weight: 600; }

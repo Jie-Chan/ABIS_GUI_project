@@ -15,8 +15,8 @@ const paint = () => page.evaluate(() => new Promise(resolve => requestAnimationF
 const go = async (name, path) => { await page.getByRole('menuitem', { name, exact: true }).click(); await page.waitForURL(`**/${path}`); await loaded(); await page.evaluate(() => scrollTo(0,0)); await paint() }
 const select = async (selector, name) => { await page.locator(selector).click(); await page.getByRole('option', { name, exact: true }).click() }
 const log = page.getByRole('dialog', { name: '请求详情', exact: true })
-const open = async id => { await page.locator('.request-table .el-table__row').filter({ hasText: id }).click(); await log.waitFor(); await page.waitForFunction(() => Math.abs(document.querySelector('.request-log-drawer').getBoundingClientRect().right - innerWidth) < 1) }
-const close = async () => { await log.getByRole('button', { name: '关闭', exact: true }).click(); await log.waitFor({ state: 'hidden' }) }
+const open = async id => { await page.locator('.request-table .el-table__row').filter({ hasText: id }).getByRole('button', { name: '查看详情', exact: true }).click(); await log.waitFor(); await page.waitForFunction(() => Math.abs(document.querySelector('.request-log-drawer').getBoundingClientRect().right - innerWidth) < 1) }
+const close = async () => { await log.locator('.el-drawer__close-btn').click(); await log.waitFor({ state: 'hidden' }) }
 async function alignment(path, label) {
   const bounds = await page.locator('.records-page .el-card,.query-panel,.query-filters,.results-toolbar,.records-page .el-table').evaluateAll(nodes => nodes.map(node => ({ selector: node.className, ...node.getBoundingClientRect().toJSON() })))
   const [card,panel,form,toolbar,table] = bounds
@@ -52,8 +52,10 @@ try {
         columns.forEach((column,i) => { assert.ok(Math.abs(column.x-cells[i].x)<1); assert.ok(Math.abs(column.width-cells[i].width)<1); assert.ok(column.right<=width) })
         const data = await firstRow.innerText(); assert.match(data,/REQ-00000001/); assert.equal(await page.locator('.request-table .el-scrollbar__wrap').evaluate(n=>n.scrollWidth-n.clientWidth),0)
         await page.screenshot({path:`${out}/logs-sticky-${width}.png`}); await page.evaluate(()=>scrollTo(0,0)); await paint()
-        const labels = await page.locator('.logs-filters .el-form-item__label').evaluateAll(nodes=>nodes.map(n=>({name:n.textContent,x:n.getBoundingClientRect().x})))
-        for(const [a,b] of [['请求 ID','接口类型'],['申请人 ID','生物模态'],['时间范围','执行状态']]) assert.ok(Math.abs(labels.find(l=>l.name===a).x-labels.find(l=>l.name===b).x)<1)
+        const labels = await page.locator('.logs-filters .el-form-item__label:visible').allTextContents()
+        assert.deepEqual(labels, ['请求 ID', '申请人 ID', '时间范围'])
+        const query = await button('查询').boundingBox(), request = await page.locator('.log-request-filter').boundingBox()
+        assert.ok(Math.abs(query.y - request.y) <= 1)
       }
       if(width===624) {
         const total = await page.locator('.record-count').innerText()
@@ -78,7 +80,7 @@ try {
     }
   }
   pass('three pages: continuous aligned white card, stable filters at first/40px/middle/top with moving rows at 1422/1280/624px')
-  pass('desktop logs: all key columns fit without horizontal scroll, three filter column lines align and sticky header retains body alignment')
+  pass('desktop logs: primary filters and Query share a row, and the sticky header retains body alignment')
   pass('all three mobile date panels: one month, cross-month endpoints and HH:mm:ss, visible confirm/clear, query applies, clear works')
   pass('mobile more filters preserve two applied conditions when collapsed and reset clears their count')
 
@@ -89,8 +91,8 @@ try {
     await page.screenshot({path:`${out}/sync-first-screen-${width}.png`}); await close()
     for(const id of ['REQ-00000014','REQ-00000015']) {
       await open(id); await log.getByRole('tab',{name:'图像比对',exact:true}).click(); await page.waitForFunction(()=>[...document.querySelectorAll('.comparison-frame')].every(el=>el.getAttribute('aria-busy')!=='true'))
-      const frames=await log.locator('.comparison-frame').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON())), users=await log.locator('.image-user').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON())), footer=await log.locator('.el-drawer__footer').boundingBox()
-      assert.ok(frames[0].height>=50); assert.equal(frames[0].height,frames[1].height); assert.ok(users.every(u=>u.bottom<=footer.y)); assert.equal(await log.locator('.el-tabs__content').evaluate(n=>n.scrollTop),0)
+      const frames=await log.locator('.comparison-frame').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON())), users=await log.locator('.image-user').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON())), body=await log.locator('.el-drawer__body').boundingBox()
+      assert.ok(frames[0].height>=50); assert.equal(frames[0].height,frames[1].height); assert.ok(users.every(u=>u.bottom<=body.y+body.height)); assert.equal(await log.locator('.el-tabs__content').evaluate(n=>n.scrollTop),0)
       await page.screenshot({path:`${out}/images-${id}-${width}.png`}); await close()
     }
   }

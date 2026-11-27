@@ -3,7 +3,7 @@ import { SESSION_EXPIRED_EVENT, TOKEN_KEY } from '../config'
 import { LocalizedError, managementError } from '../errors'
 import { readHealth, readHostResources } from '../monitoring'
 import { applicantDetailRecord, applicantListRecord, loadBiometricConfig, readThumbnail } from './applicantImages'
-import { normalizeLogFeature } from '@/constants/log'
+import { normalizeLogApi, normalizeLogFeature } from '@/constants/log'
 import { ROLE } from '@/constants/roles'
 import { OPTIONAL_ACCOUNT_FIELDS } from '@/utils/account'
 
@@ -25,7 +25,8 @@ async function errorBody(data) {
   catch { return null }
 }
 
-function expireSession(config) {
+function expireSession(config, body) {
+  if (config?.url === '/auth/change-password' && body?.errorKey === 'INVALID_CREDENTIALS') return
   const authorization = config?.headers?.get('Authorization')
   if (authorization && authorization === `Bearer ${localStorage.getItem(TOKEN_KEY)}`) {
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
@@ -34,15 +35,15 @@ function expireSession(config) {
 
 function businessError(response, body, fallback) {
   const status = body?.code === 401 ? 401 : response.status
-  if (status === 401) expireSession(response.config)
+  if (status === 401) expireSession(response.config, body)
   return managementError(body, { url: response.config.url, status, fallback })
 }
 
 http.interceptors.response.use(response => response, async error => {
   if (axios.isCancel(error)) throw error
   const response = error.response
-  if (response?.status === 401) expireSession(error.config)
   const body = await errorBody(response?.data)
+  if (response?.status === 401) expireSession(error.config, body)
   const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
   const fallback = response ? 'errors.http' : timedOut ? 'errors.timeout' : 'errors.network'
   throw managementError(body, { url: error.config?.url, status: response?.status, fallback })
@@ -120,7 +121,7 @@ function logRecord(record) {
   return {
     ...record,
     id: record.requestId,
-    api: record.api === 'register' ? 'enrollment' : record.api,
+    api: normalizeLogApi(record.api),
     feature: normalizeLogFeature(record.modality ?? record.feature),
     ...(!Object.hasOwn(record, 'responseSentAt') && Object.hasOwn(record, 'responsedAt')
       ? { responseSentAt: record.responsedAt } : {}),

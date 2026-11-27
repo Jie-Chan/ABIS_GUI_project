@@ -1,4 +1,4 @@
-import { LOG_API_LABEL, LOG_FEATURE_LABEL, normalizeLogFeature } from '@/constants/log'
+import { LOG_API_LABEL, LOG_FEATURE_LABEL, normalizeLogApi, normalizeLogFeature } from '@/constants/log'
 import logMessages from '@/locales/zh-CN/logs.json' with { type: 'json' }
 
 /** 日志时间采用带时区的 ISO 时间；缺失、无效或倒序均不猜测耗时。 */
@@ -53,7 +53,7 @@ export function requestEntry(record) {
   const payload = entry?.payload
   return {
     userId: payload && Object.hasOwn(payload, 'userId') ? payload.userId ?? null : record.userId ?? null,
-    api: payload?.api || record.api || '',
+    api: normalizeLogApi(payload?.api || record.api || ''),
     feature: normalizeLogFeature(payload?.feature || record.feature),
     fingerPosition: payload?.fingerPosition ?? record.fingerPosition ?? null,
     receivedAt: entry?.at || record.receivedAt || null,

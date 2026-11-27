@@ -1,13 +1,14 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { formatMonitorDateTime, monitorLocale, monitorText } from '@/locales/monitor'
-import { containerCpuAxis, formatMetric, formatRate, rateUnit } from '@/utils/hostMetrics'
+import { containerCpuAxis, formatCpuTick, formatMetric, formatRate, rateUnit } from '@/utils/hostMetrics'
 
 const props = defineProps({
   title: { type: String, required: true },
   series: { type: Array, required: true },
   tooltipFields: { type: Array, default: null },
   independentSeries: Boolean,
+  loading: Boolean,
   adaptiveCpuAxis: Boolean,
   showCurrent: { type: Boolean, default: true },
   capacity: { type: Array, default: null },
@@ -30,8 +31,8 @@ const top = 10
 const left = 65
 const right = computed(() => width.value - 18)
 const sampleGap = computed(() => props.range.intervalMs * 1.5)
-const clock = new Intl.DateTimeFormat(monitorLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-const day = new Intl.DateTimeFormat(monitorLocale(), { month: 'numeric', day: 'numeric' })
+const clock = computed(() => new Intl.DateTimeFormat(monitorLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))
+const day = computed(() => new Intl.DateTimeFormat(monitorLocale(), { month: 'numeric', day: 'numeric' }))
 let observer
 
 onMounted(() => {
@@ -86,9 +87,7 @@ const formatValue = value => isRate.value ? formatRate(value) : formatMetric(val
 const formatTick = value => {
   const axis = cpuAxis.value
   if (!axis || value === 0) return formatMetric(value / axisUnit.value.divisor, axisUnit.value.label)
-  if (axis.fractionDigits > 6) return `${value.toExponential(1)}%`
-  const decimal = value.toFixed(axis.fractionDigits)
-  return `${axis.ticks.at(-1) < 1 ? decimal : Number(decimal)}%`
+  return formatCpuTick(value, axis)
 }
 const capacityText = computed(() => props.capacity?.map(key => formatMetric(props.sample?.[key])).join(' / '))
 
@@ -125,7 +124,7 @@ const lines = computed(() => props.series.map(series => {
   }
   return { ...series, segments: segments.map(segmentShape) }
 }))
-const hasValues = computed(() => lines.value.some(line => line.segments.length > 0))
+const hasValues = computed(() => !props.loading && lines.value.some(line => line.segments.length > 0))
 const active = computed(() => points.value.find(point => point.time === selectedTime.value))
 const activeTooltipFields = computed(() => props.tooltipFields ?? props.series)
 const nearbySeriesPoints = computed(() => {
@@ -226,7 +225,7 @@ function moveSelection(direction) {
         @focus="selectionMode === null && moveSelection(0)" @blur="selectionMode !== 'touch' && clearSelection()"
         @keydown.left.prevent="moveSelection(-1)" @keydown.right.prevent="moveSelection(1)" @keydown.esc.prevent="clearSelection">
         <div ref="frame" class="metric-frame" :style="{ '--plot-min-height': minimumHeight + 'px' }">
-          <svg :viewBox="`0 0 ${width} ${height}`" :height="height" width="100%" aria-hidden="true"
+          <svg v-if="!loading" :viewBox="`0 0 ${width} ${height}`" :height="height" width="100%" aria-hidden="true"
             @pointermove="event => event.pointerType !== 'touch' && selectAt(event)"
             @pointerdown="event => event.isPrimary && event.button === 0 && selectAt(event)"
             @pointerleave="selectionMode === 'hover' && clearSelection()" @pointercancel="clearSelection">
@@ -254,7 +253,7 @@ function moveSelection(direction) {
           </svg>
           <p v-if="!hasValues" class="metric-empty">{{ emptyText ?? monitorText('messages.noData') }}</p>
         </div>
-        <div v-if="active" class="metric-tooltip" :class="{ 'is-touch': selectionMode === 'touch', 'has-instance-readings': independentSeries && !tooltipFields }"
+        <div v-if="!loading && active" class="metric-tooltip" :class="{ 'is-touch': selectionMode === 'touch', 'has-instance-readings': independentSeries && !tooltipFields }"
           :style="tooltipStyle" role="status">
           <time :datetime="active.sample.collectedAt">{{ formatMonitorDateTime(active.time) }}</time>
           <div v-for="field in activeTooltipFields" :key="field.key" class="tooltip-reading">

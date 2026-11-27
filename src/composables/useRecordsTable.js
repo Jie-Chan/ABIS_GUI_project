@@ -6,7 +6,7 @@ export function useRecordsTable(rows, { resetScroll = () => true } = {}) {
   const tableMaxHeight = ref(null)
   let observer, frame
   const number = value => Number.parseFloat(value) || 0
-  function measure() {
+  function measureTableHeight() {
     const table = tableRef.value?.$el
     const card = table?.closest('.el-card__body')
     if (!card) return
@@ -16,7 +16,7 @@ export function useRecordsTable(rows, { resetScroll = () => true } = {}) {
     const footerHeight = footer ? footer.getBoundingClientRect().height + number(getComputedStyle(footer).marginTop) : 0
     tableMaxHeight.value = Math.max(100, Math.floor(innerHeight - table.getBoundingClientRect().top - footerHeight - bottom - 2))
   }
-  function schedule() { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
+  function schedule() { cancelAnimationFrame(frame); frame = requestAnimationFrame(measureTableHeight) }
   watch(rows, async () => { const reset = resetScroll(); await nextTick(); if (reset) tableRef.value?.setScrollTop(0); schedule() }, { flush: 'sync' })
   onMounted(() => {
     observer = new ResizeObserver(schedule)
@@ -26,5 +26,5 @@ export function useRecordsTable(rows, { resetScroll = () => true } = {}) {
     schedule()
   })
   onBeforeUnmount(() => { observer?.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('resize', schedule) })
-  return { tableRef, tableMaxHeight }
+  return { tableRef, tableMaxHeight, measureTableHeight }
 }

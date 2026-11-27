@@ -17,8 +17,8 @@ const button=name=>page.getByRole('button',{name,exact:true})
 const drawer=page.getByRole('dialog',{name:'请求详情',exact:true})
 const stage=key=>drawer.locator(`[data-stage="${key}"]`).first()
 const topStages=()=>drawer.locator('.stage-timeline > .timeline-step > [data-stage]')
-const open=async n=>{await page.locator('.request-table .el-table__row').filter({hasText:`REQ-${String(n).padStart(8,'0')}`}).first().click();await drawer.waitFor()}
-const close=async()=>{await drawer.getByRole('button',{name:'关闭',exact:true}).click();await drawer.waitFor({state:'hidden'})}
+const open=async n=>{await page.locator('.request-table .el-table__row').filter({hasText:`REQ-${String(n).padStart(8,'0')}`}).first().getByRole('button', { name: '查看详情', exact: true }).click();await drawer.waitFor()}
+const close=async()=>{await drawer.locator('.el-drawer__close-btn').click();await drawer.waitFor({state:'hidden'})}
 const expand=async key=>{const node=stage(key),toggle=node.locator(':scope > .stage-toggle');if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();await node.locator(':scope > .stage-events').waitFor()}
 const state=key=>stage(key).locator(':scope > .stage-toggle .stage-state').innerText()
 const duration=async()=>`请求${await drawer.getByTestId('request-duration').evaluate(el=>el.previousElementSibling.textContent==='已用时'?'已用时':'总耗时')} ${await drawer.getByTestId('request-duration').innerText()}`
@@ -195,6 +195,7 @@ try{
  await page.evaluate(async()=>{(await import('/src/api/index.js')).default.listLogs=window.originalRequestLogs});await button('重置').click();await loaded()
  pass('cross-midnight stage metadata retains both full dates and milliseconds')
  const user=page.getByPlaceholder('输入完整申请人 ID',{exact:true}),request=page.getByPlaceholder('输入完整业务请求 ID',{exact:true})
+ await button('更多筛选').click()
  await user.fill('U002');await request.fill('REQ-00000006');await page.locator('.log-api-filter .el-select').click();await page.getByRole('option',{name:'1:N查重',exact:true}).click();await button('查询').click();await loaded()
  assert.equal(await page.locator('.request-table .el-table__row').count(),1);await open(6);await close();assert.equal(await user.inputValue(),'U002');assert.equal(await request.inputValue(),'REQ-00000006')
  await request.fill('REQ-00000007');await button('查询').click();await loaded();await page.getByText('暂无匹配记录',{exact:true}).waitFor();await button('重置').click();await loaded()

@@ -1,12 +1,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { FINGER_HANDS, FINGER_POSITIONS, fingerLabel } from '@/constants/applicant'
-import { LOG_FEATURE_LABEL } from '@/constants/log'
+import { FINGER_HANDS, fingerLabel } from '@/constants/applicant'
 import { formatDisplayDateTime } from '@/utils/datetime'
-import { latestEnrollmentRecord } from '@/utils/applicant'
+import { fingerprintSlots, latestEnrollmentRecord } from '@/utils/applicant'
 import { DEFAULT_APPLICANT_DISPLAY } from '@/utils/applicantDisplay'
 import EnrollmentImage from '@/components/EnrollmentImage.vue'
+import { useWsqPreviews } from '@/composables/useWsqPreviews'
 import { t } from '@/locales'
+import { applicantText, enrollmentImageDescription } from '@/locales/applicants'
+import { logText, modalityLabel } from '@/locales/logs.js'
 const visible = defineModel({ type: Boolean, default: false })
 const props = defineProps({
   detail: { type: Object, default: null },
@@ -15,76 +17,78 @@ const props = defineProps({
   formatTime: { type: Function, default: formatDisplayDateTime },
   imagePreview: { type: Object, default: () => DEFAULT_APPLICANT_DISPLAY.imagePreview },
 })
-defineEmits(['retry', 'closed', 'opened', 'change-log'])
+defineEmits(['retry', 'close', 'closed', 'opened', 'change-log'])
 const activeTab = defineModel('activeTab', { type: String, default: 'images' })
 const imageRecord = ref(null)
 const imageVisible = ref(false)
-const changeOperations = new Map([
-  ['enroll', t('applicants.changeOperations.enroll')],
-  ['delete', t('applicants.changeOperations.delete')],
-])
 const faceRecords = computed(() => { const record = latestEnrollmentRecord(props.detail?.records?.filter(record => record.feature === 'face')); return record ? [record] : [] })
-const fingerRecords = computed(() => props.detail?.records?.filter(record => record.feature === 'finger') || [])
-const fingerSlots = computed(() => FINGER_POSITIONS.map(position => ({
-  ...position,
-  label: fingerLabel(position.key),
-  shortLabel: fingerLabel(position.key, 'shortLabel'),
-  records: fingerRecords.value.filter(record => record.fingerPosition === position.key),
-})))
-function changeOperationLabel({ feature, operation }) {
-  const modality = LOG_FEATURE_LABEL[feature] ?? ''
-  return modality + (changeOperations.get(operation) ?? operation ?? '') || '—'
+const fingerSlots = computed(() => fingerprintSlots(props.detail?.records))
+const fingerPreview = useWsqPreviews(() => fingerSlots.value.map(slot => slot.record?.imageUrl))
+const displayedFingerSlots = computed(() => fingerSlots.value.map(slot => ({ ...slot, ...fingerPreview(slot.record) })))
+function changeOperationLabel(operation) {
+  return operation ? applicantText(`changeOperations.${operation}`, {}, operation) : '—'
+}
+
+function emptyImageLabel(feature, finger) {
+  return applicantText('image.withStatus', {
+    image: enrollmentImageDescription(props.detail.userId, feature, finger),
+    status: applicantText('image.noEnrollment'),
+  })
 }
 
 watch([visible, () => props.detail], () => {
   imageVisible.value = false
   imageRecord.value = null
 })
-function chosen(slot) { return latestEnrollmentRecord(slot.records) }
 function openImage(record) { imageRecord.value = record; imageVisible.value = true }
 </script>
 <template>
-  <el-drawer v-model="visible" title="申请人详情" size="min(1100px, 100vw)" class="applicant-drawer detail-drawer" @close="$emit('closed')" @opened="$emit('opened')">
+  <el-drawer v-model="visible" :title="applicantText('detail.title')" size="min(1100px, 100vw)" class="applicant-drawer detail-drawer"
+    @close="$emit('close')" @closed="$emit('closed')" @opened="$emit('opened')">
     <div v-loading="loading" class="applicant-detail" :aria-busy="loading">
-      <div v-if="error" class="detail-failure"><el-alert :title="error" type="error" :closable="false" /><el-button @click="$emit('retry')">重新读取</el-button></div>
+      <div v-if="error" class="detail-failure"><el-alert :title="error" type="error" :closable="false" /><el-button @click="$emit('retry')">{{ t('common.retry') }}</el-button></div>
       <template v-else-if="detail">
         <el-descriptions :column="3" border class="applicant-summary">
-          <el-descriptions-item label="申请人 ID"><span class="applicant-id">{{ detail.userId }}</span></el-descriptions-item>
-          <el-descriptions-item label="首次注册">{{ formatTime(detail.enrolledAt) }}</el-descriptions-item>
-          <el-descriptions-item label="更新时间">{{ formatTime(detail.updatedAt) }}</el-descriptions-item>
+          <el-descriptions-item :label="applicantText('fields.userId')"><span class="applicant-id">{{ detail.userId }}</span></el-descriptions-item>
+          <el-descriptions-item :label="applicantText('fields.enrolledAt')">{{ formatTime(detail.enrolledAt) }}</el-descriptions-item>
+          <el-descriptions-item :label="applicantText('fields.updatedAt')">{{ formatTime(detail.updatedAt) }}</el-descriptions-item>
         </el-descriptions>
         <el-tabs v-model="activeTab" class="applicant-detail-tabs">
-          <el-tab-pane label="当前入库图像" name="images">
+          <el-tab-pane :label="applicantText('detail.images')" name="images">
         <div class="current-images">
         <section class="biometric-group" data-modality="face">
-          <h2>人脸</h2>
+          <h2>{{ modalityLabel('face') }}</h2>
           <div v-if="faceRecords.length" class="face-records">
             <article v-for="record in faceRecords" :key="record.userId" class="image-record">
               <EnrollmentImage :record="record" @open="openImage" />
             </article>
           </div>
-          <div v-else class="face-records"><article class="image-record"><div class="enrollment-placeholder face-placeholder" role="img" :aria-label="`申请人 ${detail.userId} · 人脸 · 未入库`">—</div></article></div>
+          <div v-else class="face-records"><article class="image-record"><div class="enrollment-placeholder face-placeholder" role="img" :aria-label="emptyImageLabel('face')">—</div></article></div>
         </section>
         <section class="biometric-group" data-modality="finger">
-          <h2>指纹</h2>
+          <h2>{{ modalityLabel('finger') }}</h2>
             <div v-for="hand in FINGER_HANDS" :key="hand" class="hand-group"><h3>{{ t(`applicants.hands.${hand}`) }}</h3>
               <div class="finger-grid">
-                <article v-for="slot in fingerSlots.filter(item => item.hand === hand)" :key="slot.key" class="finger-slot" :class="{ 'is-empty': !slot.records.length }" :data-finger="slot.key">
-                  <h4>{{ slot.shortLabel }}</h4>
-                  <template v-if="slot.records.length">
-                    <EnrollmentImage :record="chosen(slot)" @open="openImage" />
-                  </template><div v-else class="enrollment-placeholder finger-placeholder" role="img" :aria-label="`申请人 ${detail.userId} · 指纹 · ${slot.label} · 未入库`">—</div>
+                <article v-for="slot in displayedFingerSlots.filter(item => item.hand === hand)" :key="slot.key" class="finger-slot" :class="{ 'is-empty': !slot.record }" :data-finger="slot.key">
+                  <h4>{{ fingerLabel(slot.key, 'shortLabel') }}</h4>
+                  <EnrollmentImage v-if="slot.record" :record="slot.record" :loading="slot.loading" @open="openImage" />
+                  <div v-else class="enrollment-placeholder finger-placeholder" role="img" :aria-label="emptyImageLabel('finger', fingerLabel(slot.key))">—</div>
                 </article>
               </div>
             </div>
         </section>
         </div>
           </el-tab-pane>
-          <el-tab-pane label="入库变更记录" name="changes">
-            <el-table :data="detail.changes ?? []" class="enrollment-changes" empty-text="暂无已记录的入库变更" border>
-              <el-table-column label="操作类型" min-width="125"><template #default="{ row }">{{ changeOperationLabel(row) }}</template></el-table-column>
-              <el-table-column label="生效时间" min-width="200"><template #default="{ row }">{{ formatTime(row.effectiveAt) }}</template></el-table-column>
-              <el-table-column label="操作" width="100" fixed="right"><template #default="{ row }"><el-button v-if="row.requestId" link type="primary" @click="$emit('change-log', row)">查看日志</el-button><span v-else>—</span></template></el-table-column>
+          <el-tab-pane :label="applicantText('detail.changes')" name="changes">
+            <el-table :data="detail.changes ?? []" class="enrollment-changes" :empty-text="applicantText('detail.noChanges')" border>
+              <el-table-column :label="logText('columns.modality')" min-width="88" show-overflow-tooltip>
+                <template #default="{ row }">{{ modalityLabel(row.feature) }}</template>
+              </el-table-column>
+              <el-table-column :label="applicantText('changeColumns.operation')" min-width="104" show-overflow-tooltip>
+                <template #default="{ row }">{{ changeOperationLabel(row.operation) }}</template>
+              </el-table-column>
+              <el-table-column :label="applicantText('changeColumns.effectiveAt')" min-width="168" show-overflow-tooltip><template #default="{ row }">{{ formatTime(row.effectiveAt) }}</template></el-table-column>
+              <el-table-column :label="applicantText('fields.operations')" width="116" fixed="right"><template #default="{ row }"><el-button v-if="row.requestId" link type="primary" @click="$emit('change-log', row)">{{ applicantText('detail.viewLog') }}</el-button><span v-else>—</span></template></el-table-column>
             </el-table>
           </el-tab-pane>
         </el-tabs>
@@ -94,7 +98,7 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
   </el-drawer>
   <el-dialog
     v-model="imageVisible"
-    title="入库图像详情"
+    :title="applicantText('image.title')"
     :width="imagePreview.width"
     :style="{ '--preview-image-max-height': `${imagePreview.maxImageHeight}px` }"
     class="enrollment-preview"
@@ -104,13 +108,15 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
     <template v-if="imageRecord">
       <EnrollmentImage :record="imageRecord" large :show-quality="false" />
       <el-descriptions :column="1" border class="image-metadata">
-        <el-descriptions-item label="申请人 ID">{{ imageRecord.userId }}</el-descriptions-item>
-        <el-descriptions-item label="质量分"><span class="preview-quality"><span class="quality-value">{{ Number.isFinite(imageRecord.qualityScore) ? imageRecord.qualityScore : '—' }}</span><span v-if="!Number.isFinite(imageRecord.qualityScore)" class="quality-note">未提供</span></span></el-descriptions-item>
-        <el-descriptions-item label="图像更新时间">{{ formatTime(imageRecord.updatedAt) }}</el-descriptions-item>
-        <el-descriptions-item v-if="imageRecord.feature === 'finger'" label="指位">{{ fingerLabel(imageRecord.fingerPosition) }}</el-descriptions-item>
+        <el-descriptions-item :label="applicantText('fields.userId')">{{ imageRecord.userId }}</el-descriptions-item>
+        <el-descriptions-item :label="applicantText('image.quality')"><span class="preview-quality"><span class="quality-value">{{ Number.isFinite(imageRecord.qualityScore) ? imageRecord.qualityScore : '—' }}</span><span v-if="!Number.isFinite(imageRecord.qualityScore)" class="quality-note">{{ applicantText('image.notProvided') }}</span></span></el-descriptions-item>
+        <el-descriptions-item :label="applicantText('image.updatedAt')">{{ formatTime(imageRecord.updatedAt) }}</el-descriptions-item>
+        <el-descriptions-item v-if="imageRecord.feature === 'finger'" :label="applicantText('image.fingerPosition')">{{ fingerLabel(imageRecord.fingerPosition) }}</el-descriptions-item>
       </el-descriptions>
     </template>
-    <template #footer><el-button @click="imageVisible = false">{{ t('common.closeImage') }}</el-button></template>
+    <template v-if="imageRecord?.feature === 'face'" #footer>
+      <el-button @click="imageVisible = false">{{ t('common.closePreview') }}</el-button>
+    </template>
   </el-dialog>
 </template>
 <style scoped>
@@ -120,6 +126,7 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
 .applicant-detail { min-height: 240px; padding: 18px 20px 24px; background: #fff; }
 .applicant-detail-tabs { margin-top: 16px; }
 .applicant-summary :deep(.el-descriptions__label) { white-space: nowrap; }
+.applicant-summary:lang(fr) :deep(.el-descriptions__label) { white-space: normal; }
 .current-images { --finger-preview-height: 110px; --face-preview-height: 250px; display: grid; grid-template-columns: 190px minmax(0,1fr); gap: 20px; }
 .applicant-id { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; overflow-wrap: anywhere; }
 .biometric-group { min-width: 0; margin-top: 12px; }
@@ -131,7 +138,7 @@ function openImage(record) { imageRecord.value = record; imageVisible.value = tr
 p { overflow-wrap: anywhere; }
 .hand-group h3 { margin: 12px 0 8px; font-size: 13px; }
 .finger-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; }
-.finger-slot h4 { margin: 0 0 8px; font-size: 12px; }
+.finger-slot h4 { margin: 0 0 8px; font-size: 12px; overflow-wrap: anywhere; }
 .finger-slot :deep(.enrollment-image),.finger-placeholder { height: var(--finger-preview-height); }
 .face-records :deep(.enrollment-image),.face-placeholder { height: var(--face-preview-height); }
 .enrollment-placeholder { display: grid; place-items: center; width: 100%; border: 1px dashed #d4deeb; border-radius: 7px; background: #f7f9fc; color: var(--abis-muted); font-size: 13px; }

@@ -23,7 +23,7 @@ async function pageTo(n){if((await footer().locator('.el-pager .is-active').inne
 async function latest(kind){return page.evaluate(k=>window.paginationReads.filter(r=>r.kind===k).at(-1),kind)}
 async function keys(){return rows().evaluateAll(ns=>ns.map(n=>n.querySelector('td .cell').textContent.trim()))}
 async function clearQuery(kind){const input=filterInput(kind);await input.fill('');await button('查询').click();await settle()}
-function filterInput(kind){return page.locator({applicants:'.applicant-id-filter input',logs:'.log-user-filter input',audits:'input[placeholder="输入完整账号"]',accounts:'.account-search input'}[kind])}
+function filterInput(kind){return page.locator({applicants:'.applicant-id-filter input',logs:'.log-user-filter input',audits:'input[placeholder="输入完整用户名"]',accounts:'.account-search input'}[kind])}
 async function total(n){assert.equal(await footer().locator('.el-pagination__total').count(),1);assert.equal((await footer().locator('.el-pagination__total').innerText()).replace(/\s/g,''),`共${n}条`)}
 
 try{

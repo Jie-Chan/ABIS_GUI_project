@@ -5,6 +5,13 @@
   "operationFailed": "操作失败，请稍后重试",
   "staleData": "数据暂未更新",
   "refreshDetail": "{summary}：{reason}",
+  "forms": {
+    "login": "登录失败，请稍后重试",
+    "loginCredentials": "用户名或密码错误",
+    "loginUnavailable": "账户不存在或已被禁用",
+    "account": "保存账户失败，请稍后重试",
+    "password": "修改密码失败，请稍后重试"
+  },
   "logs": {
     "query": "查询调用日志失败",
     "stale": "日志数据暂未更新",
@@ -14,7 +21,8 @@
   },
   "thresholds": {
     "load": "读取失败，请刷新页面重试。{reason}",
-    "save": "保存失败"
+    "save": "保存失败，请稍后重试",
+    "pending": "配置待确认"
   },
   "keys": {
     "INVALID_CREDENTIALS": "用户名或密码有误",
@@ -25,7 +33,12 @@
     "CONFLICT": "当前数据与操作冲突，请刷新后重试",
     "TOO_MANY_REQUESTS": "请求过于频繁，请稍后重试",
     "INTERNAL_ERROR": "服务暂时无法处理请求，请稍后重试",
-    "THRESHOLD_READBACK_FAILED": "配置已保存，但暂时无法确认当前值，请刷新页面确认。确认前请勿重复提交。"
+    "THRESHOLD_READBACK_FAILED": "阈值修改已提交，当前值暂无法确认。请刷新页面核对后再提交。"
+  },
+  "permissions": {
+    "monitoring": "没有监控查看权限",
+    "applicants": "没有申请人查看权限",
+    "images": "没有图像查看权限"
   },
   "operations": {
     "login": {

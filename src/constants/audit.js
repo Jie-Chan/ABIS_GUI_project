@@ -1,4 +1,5 @@
 import zh from '../locales/zh-CN/audits.json' with { type: 'json' }
+import accountsZh from '../locales/zh-CN/accounts.json' with { type: 'json' }
 
 /** 审计接口的动作和结果取值。 */
 export const AUDIT_ACTION = {
@@ -24,9 +25,29 @@ function codesByLabel(labels) {
 const actionCodes = codesByLabel(zh.actions)
 actionCodes.set('登录成功', AUDIT_ACTION.LOGIN)
 actionCodes.set('登录失败', AUDIT_ACTION.LOGIN)
+actionCodes.set('登出', AUDIT_ACTION.LOGOUT)
+actionCodes.set('本人改密', AUDIT_ACTION.CHANGE_PASSWORD)
+actionCodes.set('创建账户', AUDIT_ACTION.CREATE_ACCOUNT)
+actionCodes.set('密码重置', AUDIT_ACTION.RESET_PASSWORD)
 const resultCodes = codesByLabel(zh.results)
 const failureCodes = codesByLabel(zh.failureCategories)
+const roleCodes = codesByLabel(zh.roles)
+const thresholdTargetCodes = codesByLabel(zh.thresholdTargets)
+thresholdTargetCodes.set('人脸 1:N 去重阈值', 'face')
+thresholdTargetCodes.set('指纹 1:N 去重阈值', 'finger')
+const accountStatusCodes = codesByLabel({
+  enabled: accountsZh.status.enabled,
+  disabled: accountsZh.status.disabled,
+})
 
 export const normalizeAuditAction = value => actionCodes.get(value) ?? value
 export const normalizeAuditResult = value => resultCodes.get(value) ?? value
 export const normalizeAuditFailure = value => failureCodes.get(value) ?? value
+export const normalizeAuditRole = value => roleCodes.get(value) ?? value
+export const normalizeAuditThresholdTarget = value => thresholdTargetCodes.get(value) ?? value
+export const normalizeAuditAccountStatus = value => accountStatusCodes.get(value) ?? value
+
+export function parseAuditThresholdChange(value) {
+  if (typeof value !== 'string') return null
+  return /^人脸\s+(?<face>\d+)，\s*指纹\s+(?<finger>\d+)$/.exec(value)?.groups ?? null
+}

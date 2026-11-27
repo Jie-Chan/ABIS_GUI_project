@@ -4,7 +4,7 @@ import QueryPanel from '@/components/QueryPanel.vue'
 import RecordsFooter from '@/components/RecordsFooter.vue'
 import { useApplicantListStore } from '@/stores/applicants'
 import { useNavigationStore } from '@/stores/navigation'
-import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount, nextTick, useId } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import QueryDateRange from '@/components/QueryDateRange.vue'
 import { useAppliedQuery } from '@/composables/useAppliedQuery'
@@ -16,12 +16,12 @@ import RequestLogDrawer from '@/components/RequestLogDrawer.vue'
 import { requestDuration, formatLogTime, projectRequest, isRequestComplete } from '@/utils/log'
 import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 import { locale, t } from '@/locales'
-import { logLabel, logText } from '@/locales/logs.js'
+import { apiTypeLabel, logLabel, logText, modalityLabel } from '@/locales/logs.js'
 import { downloadBlob, timestampedName } from '@/utils/csv'
+import { describeQueryFilters } from '@/utils/queryFilters'
 import {
   LOG_APIS,
   LOG_FEATURES,
-  normalizeLogFeature,
   LOG_RESULTS,
   LOG_RESULT_TAG_TYPE,
   PUBLICATION_TYPE,
@@ -49,7 +49,7 @@ const router = useRouter()
 const applicants = useApplicantListStore()
 const navigation = useNavigationStore()
 const logListConfig = consoleDisplayConfig.lists.logs
-const english = computed(() => locale.value === 'en-US')
+const wideLabels = computed(() => locale.value !== 'zh-CN')
 const canReturnToApplicant = computed(() => route.query.returnTo === 'applicants' && applicants.detailContext.restore && !!applicants.detailContext.userId)
 function routeUserId() {
   const value = Array.isArray(route.query.userId) ? route.query.userId[0] : route.query.userId
@@ -75,7 +75,7 @@ const hasRouteQuery = () => !!(routeUserId() || routeRequestId() || routeRequest
 const restored = !hasRouteQuery() && navigation.logs
 const initialQuery = restored?.query ? { ...restored.query, pageSize: navigation.getPageSize('logs', logListConfig.defaultPageSize), requestIds: [...restored.query.requestIds] } : emptyQuery(routeUserId())
 if (restored?.query && restored.query.pageSize !== initialQuery.pageSize) initialQuery.page = 1
-const { query, appliedQuery, timeRange, rows, total, metadata, loading, refreshing, error, load, refresh, search, resetQuery: resetAppliedQuery, changePage, changePageSize } = useAppliedQuery({
+const { query, appliedQuery, timeRange, rows, total, metadata, loading, refreshing, queryError, refreshError, load, refresh, search, resetQuery: resetAppliedQuery, changePage, changePageSize } = useAppliedQuery({
   initialQuery,
   async fetchPage(params) {
     if (!useMock) return api.listLogs(params)
@@ -92,22 +92,36 @@ const { query, appliedQuery, timeRange, rows, total, metadata, loading, refreshi
   refreshFailureMessage: () => t('errors.logs.stale'),
 })
 if (initialQuery.startTime || initialQuery.endTime) timeRange.value = [initialQuery.startTime, initialQuery.endTime]
-const { tableRef, tableMaxHeight } = useRecordsTable(rows, { resetScroll: () => !refreshing.value })
+const { tableRef, tableMaxHeight, measureTableHeight } = useRecordsTable(rows, { resetScroll: () => !refreshing.value })
+const requestIdPrefix = useId()
+const appliedFilters = computed(() => {
+  const filters = appliedQuery.value
+  if (!filters) return ''
+  return describeQueryFilters(filters, [
+    [logText('columns.requestId'), filters.requestId],
+    [logText('filters.relatedRequestIds'), filters.requestIds?.join(', ')],
+    [logText('columns.userId'), filters.userId],
+    [logText('columns.apiType'), filters.api && apiTypeLabel(filters.api)],
+    [logText('columns.modality'), filters.feature && modalityLabel(filters.feature)],
+    [logText('columns.result'), filters.result && logLabel('results', filters.result)],
+    [logText('columns.publication'), useMock && filters.publication && logLabel('publications', filters.publication)],
+  ])
+})
 
 watch(metadata, page => {
   serverEpoch = Date.parse(page.serverTime)
   receivedMonotonic = performance.now()
   now.value = serverEpoch
   clockRunning = Number.isFinite(serverEpoch) && !document.hidden && navigator.onLine !== false && !calibrationPending
-  if (!Number.isFinite(serverEpoch) && hasUnfinished.value) error.value = t('errors.logs.serverTime')
-  else if (navigator.onLine === false) error.value = t('errors.logs.offline')
+  if (!Number.isFinite(serverEpoch) && hasUnfinished.value) refreshError.value = t('errors.logs.serverTime')
+  else if (navigator.onLine === false) refreshError.value = t('errors.logs.offline')
   if (useMock && detailVisible.value && detail.value) {
     const selected = page.detailRequestId === detail.value.requestId ? page.detailItem : null
     const updated = selected || rows.value.find(row => row.requestId === detail.value.requestId)
     if (updated) detail.value = projectRequest(updated)
   }
 }, { flush: 'sync' })
-watch(error, value => { if (value) pauseClock() }, { flush: 'sync' })
+watch([queryError, refreshError], errors => { if (errors.some(Boolean)) pauseClock() }, { flush: 'sync' })
 watch(rows, async () => {
   if (!refreshing.value) return
   const snapshot = appliedQuery.value
@@ -126,7 +140,7 @@ async function refreshLive(force = false) {
     if (force) calibrationPending = true
     return
   }
-  if (!force && !calibrationPending && !hasUnfinished.value && !error.value) return
+  if (!force && !calibrationPending && !hasUnfinished.value && !refreshError.value) return
   calibrationPending = false
   const refreshDetail = !useMock && detailVisible.value && detail.value && !isRequestComplete(detail.value)
   await Promise.all([refresh(), refreshDetail ? loadDetail(true) : null])
@@ -143,19 +157,35 @@ function visibilityChanged() {
 function connectionLost() {
   pauseClock()
   calibrationPending = true
-  error.value = t('errors.logs.offline')
+  refreshError.value = t('errors.logs.offline')
 }
 watch([loading, refreshing], ([foreground, background]) => {
   if (!foreground && !background && calibrationPending) refreshLive(true)
 })
 const moreFilters = ref(false)
+watch(moreFilters, async () => {
+  await nextTick()
+  const pageWidth = document.documentElement.clientWidth
+  measureTableHeight()
+  await nextTick()
+  // 滚动条占用的宽度变化可能让筛选项重新换行。
+  if (document.documentElement.clientWidth !== pageWidth) measureTableHeight()
+})
+const moreFiltersId = useId()
+const additionalFilters = ['api', 'feature', 'result', ...(useMock ? ['publication'] : [])]
 const publicationStatusLabel = computed(() => logText('columns.publication'))
+const publicationHintRef = ref(null)
+
+function dismissPublicationHint(event) {
+  if (event.key === 'Escape') publicationHintRef.value?.hide(event)
+}
+
 const compactMedia = window.matchMedia('(min-width:768px) and (max-width:1199px)')
 const narrowMedia = window.matchMedia('(max-width:767px)')
 const compactDesktop = ref(compactMedia.matches)
 const narrowTable = ref(narrowMedia.matches)
 const updateCompact = () => { compactDesktop.value = compactMedia.matches; narrowTable.value = narrowMedia.matches }
-const additionalCount = computed(() => (compactDesktop.value ? ['api', 'feature'] : ['api', 'feature', 'result', ...(useMock ? ['publication'] : [])]).filter(key => appliedQuery.value?.[key]).length)
+const additionalCount = computed(() => additionalFilters.filter(key => appliedQuery.value?.[key]).length)
 const moreFiltersLabel = computed(() => {
   const label = logText(moreFilters.value ? 'filters.collapse' : 'filters.expand')
   return additionalCount.value ? logText('filters.withCount', { label, count: additionalCount.value }) : label
@@ -185,15 +215,15 @@ watch(appliedQuery, async snapshot => {
 })
 const columns = computed(() => {
   const all = {
-    requestId: { label: logText('columns.requestId'), minWidth: 152 },
-    userId: { label: logText('columns.userId'), minWidth: 104 },
-    feature: { label: logText('columns.modality'), width: english.value ? 100 : 80, overflowTooltip: true },
-    api: { label: logText('columns.apiType'), width: english.value ? 144 : 96 },
-    receivedAt: { label: logText('columns.receivedAt'), width: 176, overflowTooltip: true },
-    sourceIp: { label: logText('columns.sourceIp'), width: 144 },
-    result: { label: logText('columns.result'), width: english.value ? 132 : 96 },
-    publication: { label: publicationStatusLabel.value, width: english.value ? 142 : 108 },
-    duration: { label: logText('columns.duration'), width: 128, overflowTooltip: true },
+    requestId: { label: logText('columns.requestId'), minWidth: 138 },
+    userId: { label: logText('columns.userId'), minWidth: 100 },
+    feature: { label: logText('columns.modality'), width: 80, overflowTooltip: true },
+    api: { label: logText('columns.apiType'), width: 124 },
+    receivedAt: { label: logText('columns.receivedAt'), width: 160, overflowTooltip: true },
+    sourceIp: { label: logText('columns.sourceIp'), width: 134 },
+    result: { label: logText('columns.result'), width: 122 },
+    publication: { label: publicationStatusLabel.value, width: 142 },
+    duration: { label: logText('columns.duration'), minWidth: 68, overflowTooltip: true },
   }
   const order = narrowTable.value
     ? ['requestId', 'result', 'publication', 'receivedAt', 'userId', 'feature', 'api', 'sourceIp', 'duration']
@@ -204,8 +234,6 @@ const columns = computed(() => {
 })
 
 const resultTagType = LOG_RESULT_TAG_TYPE
-const modalityLabel = modality => logLabel('modalities', normalizeLogFeature(modality), modality || '—')
-const apiTypeLabel = api => logLabel('apiTypes', api)
 
 async function loadDetail(background = false) {
   if (background && detailRequest) return
@@ -239,6 +267,7 @@ function openDetail(row) {
 watch(detailVisible, visible => { if (!visible) detailRequest?.abort() })
 
 async function handleExport() {
+  if (!appliedQuery.value || exporting.value) return
   exporting.value = true
   try {
     const blob = await api.exportLogs({ ...appliedQuery.value })
@@ -262,6 +291,7 @@ onMounted(async () => {
   compactMedia.addEventListener('change', updateCompact)
   narrowMedia.addEventListener('change', updateCompact)
   document.addEventListener('visibilitychange', visibilityChanged)
+  if (!useMock) document.addEventListener('keydown', dismissPublicationHint)
   window.addEventListener('online', resumeLive)
   window.addEventListener('offline', connectionLost)
   clockTimer = setInterval(tickClock, 1000)
@@ -280,6 +310,7 @@ onBeforeUnmount(() => {
   clearInterval(clockTimer)
   clearInterval(refreshTimer)
   document.removeEventListener('visibilitychange', visibilityChanged)
+  document.removeEventListener('keydown', dismissPublicationHint)
   window.removeEventListener('online', resumeLive)
   window.removeEventListener('offline', connectionLost)
   compactMedia.removeEventListener('change', updateCompact)
@@ -287,6 +318,7 @@ onBeforeUnmount(() => {
 })
 watch(() => [route.query.userId, route.query.requestId, route.query.requestIds], () => {
   query.value = emptyQuery(routeUserId())
+  moreFilters.value = false
   timeRange.value = []
   load()
 })
@@ -295,79 +327,80 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
 <template>
   <div class="records-page logs-page">
     <el-card>
-      <QueryPanel>
+      <QueryPanel :error="queryError || refreshError" :retained-filters="queryError ? appliedFilters : ''">
       <el-button v-if="canReturnToApplicant" class="return-applicant" link type="primary" @click="router.push({ name: 'applicants' })">{{ logText('list.returnToApplicant') }}</el-button>
-      <el-alert
-        v-if="error"
-        :title="error"
-        type="error"
-        :closable="false"
-        style="margin-bottom: 12px"
-      />
 
       <div v-if="query.requestIds.length" class="log-scope"><span>{{ logText('list.relatedRequests') }}</span><el-button link type="primary" @click="query.requestIds = []; search()">{{ logText('list.allApplicantRequests') }}</el-button></div>
-      <el-form :inline="true" class="logs-filters query-filters" :class="{ 'is-english': english }" @submit.prevent="search">
+      <el-form :inline="true" class="logs-filters query-filters" :class="{ 'wide-labels': wideLabels }" @submit.prevent="search">
         <div class="filter-row filter-row--primary">
-        <el-form-item :label="logText('columns.requestId')" class="log-request-filter">
-          <el-input v-model.trim="query.requestId" clearable :placeholder="logText('filters.requestPlaceholder')" @keyup.enter="search" />
-        </el-form-item>
-        <el-form-item :label="logText('columns.userId')" class="log-user-filter">
-          <el-input v-model.trim="query.userId" clearable :placeholder="logText('filters.applicantPlaceholder')" @keyup.enter="search">
-            <template #prefix><UiIcon name="search" :size="16" /></template>
-          </el-input>
-        </el-form-item>
-        <el-form-item :label="logText('filters.timeRange')" class="log-time-filter">
-          <QueryDateRange v-model="timeRange" />
-        </el-form-item>
-
+          <el-form-item :label="logText('columns.requestId')" class="log-request-filter">
+            <el-input v-model.trim="query.requestId" clearable :placeholder="logText('filters.requestPlaceholder')" @keyup.enter="search" />
+          </el-form-item>
+          <el-form-item :label="logText('columns.userId')" class="log-user-filter">
+            <el-input v-model.trim="query.userId" clearable :placeholder="logText('filters.applicantPlaceholder')" @keyup.enter="search" />
+          </el-form-item>
+          <el-form-item :label="logText('filters.timeRange')" class="log-time-filter">
+            <QueryDateRange v-model="timeRange" />
+          </el-form-item>
         </div>
-        <el-button class="more-filters" link type="primary" :aria-expanded="moreFilters" @click="moreFilters = !moreFilters">{{ moreFiltersLabel }}</el-button>
-        <div class="filter-row filter-row--secondary" :class="{ 'is-expanded': moreFilters }">
-        <el-form-item :label="logText('columns.apiType')" class="log-api-filter">
-          <el-select v-model="query.api" clearable :placeholder="t('common.all')" style="width: 240px">
-            <el-option v-for="a in LOG_APIS" :key="a.key" :label="apiTypeLabel(a.key)" :value="a.key" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="logText('filters.modality')" class="log-feature-filter">
-          <el-select v-model="query.feature" clearable :placeholder="t('common.all')" style="width: 120px">
-            <el-option v-for="f in LOG_FEATURES" :key="f.key" :label="modalityLabel(f.key)" :value="f.key" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="logText('columns.result')" class="log-result-filter">
-          <el-select v-model="query.result" clearable :placeholder="t('common.all')" style="width: 120px">
-            <el-option v-for="r in LOG_RESULTS" :key="r.key" :label="logLabel('results', r.key)" :value="r.key" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="publicationStatusLabel" class="log-publication-filter">
-          <el-select v-model="query.publication" :aria-label="publicationStatusLabel" :disabled="!useMock" clearable :placeholder="useMock ? t('common.all') : logText('filters.disabled')">
-            <el-option v-for="key in ['published', 'pending', 'none']" :key="key" :value="key" :label="logLabel('publications', key)" />
-          </el-select>
-        </el-form-item>
+        <div class="log-actions">
+          <el-button class="more-filters" link type="primary" :aria-expanded="moreFilters" :aria-controls="moreFiltersId" @click="moreFilters = !moreFilters">{{ moreFiltersLabel }}</el-button>
+          <div class="log-query-buttons">
+            <el-button type="primary" @click="search"><UiIcon name="search" :size="16" />{{ t('common.search') }}</el-button>
+            <el-button @click="resetQuery">{{ t('common.reset') }}</el-button>
+          </div>
         </div>
-        <el-form-item class="log-actions">
-          <el-button type="primary" @click="search"><UiIcon name="search" :size="16" />{{ t('common.search') }}</el-button>
-          <el-button @click="resetQuery">{{ t('common.reset') }}</el-button>
-        </el-form-item>
+        <div v-show="moreFilters" :id="moreFiltersId" class="filter-row filter-row--secondary">
+          <el-form-item :label="logText('columns.apiType')" class="log-api-filter">
+            <el-select v-model="query.api" clearable :placeholder="t('common.all')">
+              <el-option v-for="a in LOG_APIS" :key="a.key" :label="apiTypeLabel(a.key)" :value="a.key" />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="logText('columns.modality')" class="log-feature-filter">
+            <el-select v-model="query.feature" clearable :placeholder="t('common.all')">
+              <el-option v-for="f in LOG_FEATURES" :key="f.key" :label="modalityLabel(f.key)" :value="f.key" />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="logText('columns.result')" class="log-result-filter">
+            <el-select v-model="query.result" clearable :placeholder="t('common.all')">
+              <el-option v-for="r in LOG_RESULTS" :key="r.key" :label="logLabel('results', r.key)" :value="r.key" />
+            </el-select>
+          </el-form-item>
+          <el-form-item :label="publicationStatusLabel" class="log-publication-filter">
+            <el-select v-model="query.publication" :aria-label="publicationStatusLabel" :disabled="!useMock"
+              :suffix-icon="useMock ? undefined : ''" clearable :placeholder="useMock ? t('common.all') : logText('filters.disabled')">
+              <el-option v-for="key in ['published', 'pending', 'none']" :key="key" :value="key" :label="logLabel('publications', key)" />
+            </el-select>
+            <el-tooltip v-if="!useMock" ref="publicationHintRef" :content="logText('filters.publicationHint')"
+              :disabled="!moreFilters" :trigger="['hover', 'focus']" :trigger-keys="[]"
+              placement="top" popper-class="publication-filter-tooltip">
+              <span class="publication-filter-help" role="img" tabindex="0" :aria-label="logText('filters.publicationHintLabel')">
+                <UiIcon name="info" :size="16" />
+              </span>
+            </el-tooltip>
+          </el-form-item>
+        </div>
       </el-form>
       </QueryPanel>
 
-      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="id" class="records-table request-table" v-loading="loading" :empty-text="logText(error ? 'list.searchFailed' : 'list.empty')" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'receivedAt', order: initialQuery.sortOrder }" @sort-change="changeSort" @row-click="openDetail">
+      <el-table ref="tableRef" :max-height="tableMaxHeight" :data="rows" row-key="id" class="records-table request-table" v-loading="loading" :empty-text="logText(queryError && !appliedQuery ? 'list.searchFailed' : 'list.empty')" border scrollbar-always-on :scrollbar-tabindex="0" :default-sort="{ prop: 'receivedAt', order: initialQuery.sortOrder }" @sort-change="changeSort">
         <el-table-column v-for="column in columns" :key="column.key" :prop="column.key" :label="column.label" :min-width="column.minWidth" :width="column.width" :show-overflow-tooltip="column.overflowTooltip" :sortable="column.key === 'receivedAt' ? 'custom' : false" :sort-orders="['descending', 'ascending']">
-          <template #default="{ row }">
-            <el-tooltip v-if="['requestId', 'userId', 'sourceIp'].includes(column.key)" :content="row[column.key] || '—'" :disabled="!row[column.key]" :trigger="['hover', 'focus']">
-              <span class="log-id" :tabindex="row[column.key] ? 0 : undefined">{{ row[column.key] || '—' }}</span>
+          <template #default="{ row, $index }">
+            <el-tooltip v-if="column.key === 'requestId'" :content="row.requestId || '—'" :disabled="!row.requestId">
+              <span :id="row.requestId ? `${requestIdPrefix}-${$index}` : undefined" class="log-id">{{ row.requestId || '—' }}</span>
             </el-tooltip>
-            <template v-else-if="column.key === 'feature'">{{ modalityLabel(row.modality ?? row.feature) }}</template>
-            <el-tooltip v-else-if="column.key === 'api'" :content="apiTypeLabel(row.api)" :trigger="['hover', 'focus']"><span class="log-operation" tabindex="0">{{ apiTypeLabel(row.api) }}</span></el-tooltip>
+            <span v-else-if="column.key === 'userId' || column.key === 'sourceIp'" class="log-id">{{ row[column.key] || '—' }}</span>
+            <template v-else-if="column.key === 'feature'">{{ modalityLabel(row.feature ?? row.modality) }}</template>
+            <span v-else-if="column.key === 'api'" class="log-operation">{{ apiTypeLabel(row.api) }}</span>
             <template v-else-if="column.key === 'receivedAt'">{{ formatLogTime(row.receivedAt) }}</template>
             <el-tag v-else-if="column.key === 'result'" :type="resultTagType[row.result]">{{ logLabel('results', row.result, logText('results.unknown')) }}</el-tag>
             <template v-else-if="column.key === 'publication'"><el-tag v-if="row.mode !== 'sync'" :type="PUBLICATION_TYPE[row.publication] || 'info'">{{ logLabel('publications', row.publication, '—') }}</el-tag><span v-else>-</span></template>
             <template v-else-if="column.key === 'duration'"><span class="duration-value">{{ requestDuration(row, now).text }}</span></template>
           </template>
         </el-table-column>
-        <el-table-column :label="logText('columns.actions')" :width="english ? 108 : 88" fixed="right" align="center">
-          <template #default="{ row }">
-            <el-button link type="primary" @click.stop="openDetail(row)">{{ t('common.detail') }}</el-button>
+        <el-table-column :label="logText('columns.actions')" width="104" fixed="right" align="center">
+          <template #default="{ row, $index }">
+            <el-button link type="primary" :aria-describedby="row.requestId ? `${requestIdPrefix}-${$index}` : undefined" @click="openDetail(row)">{{ t('common.detail') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -379,7 +412,10 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
         @update:current-page="changePage"
         @update:page-size="changePageSize"
       >
-        <el-tooltip :content="logText('list.exportTip')"><el-button :loading="exporting" :disabled="!appliedQuery" @click="handleExport"><UiIcon name="download" :size="16" />{{ t('common.exportCsv') }}</el-button></el-tooltip>
+        <el-tooltip :content="t('common.queryResults.exportScope', { filters: appliedFilters })" :disabled="!appliedQuery"
+          :trigger="['hover', 'focus']" :trigger-keys="[]" popper-class="query-export-scope">
+          <el-button :loading="exporting" :disabled="!appliedQuery" @click="handleExport"><UiIcon name="download" :size="16" />{{ t('common.exportCsv') }}</el-button>
+        </el-tooltip>
       </RecordsFooter>
 
     </el-card>
@@ -390,53 +426,81 @@ watch(() => [route.query.userId, route.query.requestId, route.query.requestIds],
 
 <style scoped>
 .return-applicant { margin-bottom: 8px; }
-.log-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.log-id { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; cursor: text; user-select: all; }
 .log-id,.log-operation { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .duration-value { font-variant-numeric: tabular-nums; }
-.request-table :deep(.el-table__row) { cursor: pointer; }
-.logs-filters { display: grid; grid-template-columns: minmax(242px,1.1fr) minmax(260px,1.1fr) minmax(200px,.9fr) minmax(220px,1fr) auto; gap: 8px 10px; margin-bottom: 0; }
-.filter-row { display: contents; }
-.more-filters { display: none; }
-.log-request-filter { grid-column: 1; grid-row: 1; }.log-user-filter { grid-column: 2; grid-row: 1; }.log-time-filter { grid-column: 3 / 5; grid-row: 1; }
-.log-api-filter { grid-column: 1; grid-row: 2; }.log-feature-filter { grid-column: 2; grid-row: 2; }.log-result-filter { grid-column: 3; grid-row: 2; }.log-publication-filter { grid-column: 4; grid-row: 2; }.log-actions { grid-column: 5; grid-row: 2; justify-self: end; }
+.logs-page .request-table { --abis-table-cell-padding: 6px; }
+.logs-filters { --filter-label-width: 76px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px 12px; margin-bottom: 0; }
+.logs-filters.wide-labels { --filter-label-width: 88px; }
+.filter-row { align-items: center; gap: 8px 12px; }
+.filter-row--primary { display: flex; }
+.log-request-filter, .log-user-filter { flex: 1 1 224px; }
+.log-request-filter, .log-api-filter { --filter-label-width: 0px; }
+.log-time-filter { flex: 1.6 1 442px; }
+.filter-row--secondary { display: flex; flex-wrap: wrap; grid-column: 1; container: log-extra-filters / inline-size; }
+.log-api-filter { --select-width: 112px; }
+.log-feature-filter { --select-width: 88px; }
+.log-result-filter { --select-width: 124px; }
+.log-publication-filter { --select-width: 140px; }
+.log-publication-filter :deep(.el-select__wrapper.is-disabled) { padding-inline-end: 32px; }
+.publication-filter-help {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 4px;
+  margin-block: auto;
+  inline-size: 24px;
+  block-size: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--abis-muted);
+  cursor: help;
+}
+.publication-filter-help:hover, .publication-filter-help:focus-visible { color: var(--el-color-primary-dark-2); }
+.publication-filter-help:focus-visible { outline: 2px solid var(--el-color-primary); }
+:global(.publication-filter-tooltip.el-fade-in-linear-enter-from),
+:global(.publication-filter-tooltip.el-fade-in-linear-leave-active) { pointer-events: none; }
+.wide-labels .log-api-filter { --select-width: 168px; }
+.wide-labels .log-feature-filter { --select-width: 120px; }
+.wide-labels .log-result-filter { --select-width: 152px; }
+.wide-labels .log-publication-filter { --select-width: 176px; }
+.log-actions, .log-query-buttons { display: flex; align-items: center; gap: 8px; }
+.log-actions { justify-content: flex-end; justify-self: end; flex-wrap: wrap; max-width: 100%; }
+.log-query-buttons :deep(.el-button + .el-button) { margin: 0; }
 .logs-filters :deep(.el-form-item) { display: flex; align-items: center; margin: 0; min-width: 0; }
-.logs-filters :deep(.el-form-item__label) { width: 64px; flex-shrink: 0; padding: 0 6px 0 0; justify-content: flex-start; line-height: 36px; height: 36px; white-space: nowrap; font-size: 13px; }
-.logs-filters .log-user-filter :deep(.el-form-item__label),.logs-filters .log-feature-filter :deep(.el-form-item__label) { width: 76px; }
+.logs-filters :deep(.el-form-item__label) {
+  min-width: var(--filter-label-width);
+  flex-shrink: 0;
+  padding: 0 12px 0 0;
+  justify-content: flex-end;
+  line-height: 36px;
+  height: 36px;
+  white-space: nowrap;
+  font-size: 13px;
+}
 .logs-filters :deep(.el-form-item__content) { min-width: 0; flex: 1; }
-.logs-filters :deep(.el-date-editor) { width: 100%; min-width: 0; }
-.logs-filters :deep(.el-select) { width: 100% !important; }
+.filter-row--secondary :deep(.el-form-item) { flex: 1 1 auto; max-width: 100%; }
+.filter-row--secondary :deep(.el-form-item__content) { width: var(--select-width); }
+.logs-filters :deep(.el-date-editor), .logs-filters :deep(.el-select) { width: 100%; min-width: 0; }
 .log-scope { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-bottom: 0; font-size: 13px; color: var(--abis-muted); }
 .request-table :deep(.el-tag) { padding-inline: 6px; font-size: 12px; }
-@media(min-width:768px) and (max-width:1199px) {
- .logs-filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
- .filter-row--primary { display: contents; }
- .log-request-filter { grid-column: 1; grid-row: 1; }.log-user-filter { grid-column: 2; grid-row: 1; }
- .log-time-filter { grid-column: 1 / 3; grid-row: 2; }
- .more-filters { display: inline-flex; grid-column: 3; grid-row: 1; justify-self: end; }
- .logs-filters .log-api-filter,.logs-filters .log-feature-filter { display: none; }
- .filter-row--secondary.is-expanded .log-api-filter { display: flex; grid-column: 1; grid-row: 4; }
- .filter-row--secondary.is-expanded .log-feature-filter { display: flex; grid-column: 2 / 4; grid-row: 4; }
- .log-result-filter { grid-column: 1; grid-row: 3; }.log-publication-filter { grid-column: 2 / 4; grid-row: 3; }
- .logs-filters .log-publication-filter :deep(.el-select) { max-width: 160px; }
- .log-actions { grid-column: 3; grid-row: 2; }
+@container log-extra-filters (max-width: 804px) {
+  .filter-row--secondary :deep(.el-form-item) { flex-basis: max(calc(50% - 6px), min(100%, 240px)); }
 }
-@media(max-width:767px) {
- .logs-filters { grid-template-columns: minmax(0,1fr) auto; gap: 8px; }.filter-row--primary { display: contents; }
- .logs-filters :deep(.el-form-item) { grid-column: 1 / -1; grid-row: auto; }
- .more-filters { display: inline-flex; grid-column: 1; grid-row: 4; justify-self: start; }
- .logs-filters .log-actions { grid-column: 2; justify-self: end; grid-row: 4; }
- .filter-row--secondary { display: none; }.filter-row--secondary.is-expanded { display: grid; grid-column: 1 / -1; grid-row: 5; gap: 8px; }
- .logs-filters :deep(.el-form-item__label),.logs-filters .log-user-filter :deep(.el-form-item__label),.logs-filters .log-feature-filter :deep(.el-form-item__label) { width: 90px; }
+@container log-extra-filters (max-width: 1080px) {
+  .wide-labels .filter-row--secondary :deep(.el-form-item) { flex-basis: max(calc(50% - 6px), min(100%, 288px)); }
 }
-@media(min-width:768px) and (max-width:959px) {
- .logs-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
- .log-time-filter,.log-result-filter { grid-column: 1 / -1; }
- .log-publication-filter { grid-column: 1; grid-row: 4; }
- .more-filters { grid-column: 1; grid-row: 5; justify-self: start; }
- .log-actions { grid-column: 2; grid-row: 5; }
- .filter-row--secondary.is-expanded .log-api-filter { grid-column: 1; grid-row: 6; }
- .filter-row--secondary.is-expanded .log-feature-filter { grid-column: 2; grid-row: 6; }
+@media (max-width: 1499px) {
+  .logs-filters.wide-labels { grid-template-columns: minmax(0, 1fr); }
+  .wide-labels .filter-row--primary { flex-wrap: wrap; }
 }
-.logs-filters.is-english :deep(.el-form-item__label) { width: 116px; }
-.dash { margin: 0 8px; color: #8c99ac; }
+@media (max-width: 1279px) {
+  .logs-filters { grid-template-columns: minmax(0, 1fr); }
+  .filter-row--primary { flex-wrap: wrap; }
+}
+@media (max-width: 767px) {
+  .log-request-filter, .log-time-filter, .log-user-filter { flex-basis: 100%; }
+  .log-actions { justify-self: stretch; }
+  .log-actions .more-filters { margin-inline-end: auto; }
+}
 </style>

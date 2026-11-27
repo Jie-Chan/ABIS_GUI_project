@@ -24,9 +24,12 @@ defineEmits(['update:rangeId', 'retry'])
         <span role="status">{{ failure }}</span>
         <MonitorRetryButton :loading="loading" @retry="$emit('retry')" />
       </div>
-      <select :value="rangeId" class="history-range" :aria-label="monitorText('accessibility.historyRange')" @change="$emit('update:rangeId', $event.target.value)">
-        <option v-for="(option, id) in HOST_RESOURCE_RANGES" :key="id" :value="id">{{ option.label }}</option>
-      </select>
+      <div class="detail-controls">
+        <slot name="actions" />
+        <select :value="rangeId" class="history-range" :aria-label="monitorText('accessibility.historyRange')" @change="$emit('update:rangeId', $event.target.value)">
+          <option v-for="(option, id) in HOST_RESOURCE_RANGES" :key="id" :value="id">{{ option.label }}</option>
+        </select>
+      </div>
     </div>
   </header>
 </template>
@@ -46,6 +49,8 @@ defineEmits(['update:rangeId', 'retry'])
 .detail-identity, .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
 .detail-identity h2 { margin: 0; font-size: 16px; font-weight: 650; }
 .detail-actions { justify-content: flex-end; margin-inline-start: auto; }
+.detail-controls { display: flex; align-items: center; gap: 8px; }
+.monitor-detail-header :slotted(.monitor-action) { min-height: var(--abis-monitor-control-height); }
 @media (max-width: 520px) {
   .monitor-detail-header { padding: 10px 12px; }
 }

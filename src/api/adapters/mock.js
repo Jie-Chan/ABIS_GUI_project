@@ -7,6 +7,7 @@
 import { mockAccounts, mockCredentials } from '@/mock/accounts'
 import { mockThresholds } from '@/mock/thresholds'
 import { readHealth, readHostResources } from '@/api/monitoring'
+import { LocalizedError, managementError } from '@/api/errors'
 import { buildRecaptureLogs, buildDocumentRecaptureLogs } from '@/mock/recapture'
 import { buildEnrollmentSubjects } from '@/mock/applicants'
 import { buildBusinessSnapshot } from '@/mock/business'
@@ -69,15 +70,15 @@ export function configureLogTimingTest({ reset = false, serverOffsetMs: offset, 
 
 function currentAccount() {
   const account = accounts.find(item => item.id === sessionAccountId && item.enabled)
-  if (!account) throw new Error('登录状态已失效，请重新登录')
+  if (!account) throw new LocalizedError('errors.keys.UNAUTHENTICATED')
   return account
 }
 
 function managedAccount(id) {
   const actor = currentAccount()
-  if (!hasPermission(actor.role, PERMISSION.ACCOUNT_MANAGE)) throw new Error('没有账户管理权限')
+  if (!hasPermission(actor.role, PERMISSION.ACCOUNT_MANAGE)) throw new LocalizedError('accounts.errors.noPermission')
   const target = accounts.find(item => item.id === id)
-  if (!target) throw new Error('账户不存在')
+  if (!target) throw new LocalizedError('errors.operations.account.NOT_FOUND')
   return { actor, target }
 }
 
@@ -107,13 +108,13 @@ export default {
     // 被禁用的账户不可登录（需求 1.1）
     const account = accounts.find((a) => a.username === username)
     if (!account || !account.enabled) {
-      throw new Error('账户不存在或已被禁用')
+      throw new LocalizedError('errors.forms.loginUnavailable')
     }
     const credential = credentials.find(
       (c) => c.username === username && c.password === password
     )
     if (!credential) {
-      throw new Error('用户名或密码错误')
+      throw new LocalizedError('errors.forms.loginCredentials')
     }
     sessionAccountId = account.id
     return {
@@ -134,15 +135,16 @@ export default {
 
   async changePassword({ oldPassword, newPassword } = {}) {
     await delay()
-    const account = accounts.find((item) => item.id === sessionAccountId && item.enabled)
-    if (!account) throw new Error('登录状态已失效，请重新登录')
+    const account = currentAccount()
     if (typeof oldPassword !== 'string' || !oldPassword || typeof newPassword !== 'string' || !newPassword) {
-      throw new Error('请填写原密码和新密码')
+      throw new LocalizedError('accounts.profile.passwordsRequired')
     }
-    if (newPassword.length < 7) throw new Error('新密码长度必须大于 6 位')
-    if (oldPassword === newPassword) throw new Error('新密码不能与原密码相同')
+    if (newPassword.length < 7) throw new LocalizedError('accounts.profile.passwordTooShort')
+    if (oldPassword === newPassword) throw new LocalizedError('common.validation.passwordSameAsCurrent')
     const credential = credentials.find((item) => item.accountId === account.id)
-    if (!credential || credential.password !== oldPassword) throw new Error('原密码不正确')
+    if (!credential || credential.password !== oldPassword) {
+      throw managementError({ errorKey: 'INVALID_CREDENTIALS' }, { url: '/auth/change-password' })
+    }
     credential.password = newPassword
     sessionAccountId = null
   },
@@ -160,9 +162,9 @@ export default {
 
   async createAccount(payload) {
     await delay()
-    if (!hasPermission(currentAccount().role, PERMISSION.ACCOUNT_MANAGE)) throw new Error('没有账户管理权限')
-    if (!payload.username?.trim() || !payload.displayName?.trim() || ![ROLE.ADMIN, ROLE.OPERATOR].includes(payload.role)) throw new Error('请填写用户名、姓名并选择角色')
-    if (accounts.some(item => item.username === payload.username)) throw new Error('用户名已存在')
+    if (!hasPermission(currentAccount().role, PERMISSION.ACCOUNT_MANAGE)) throw new LocalizedError('accounts.errors.noPermission')
+    if (!payload.username?.trim() || !payload.displayName?.trim() || ![ROLE.ADMIN, ROLE.OPERATOR].includes(payload.role)) throw new LocalizedError('accounts.errors.incomplete')
+    if (accounts.some(item => item.username === payload.username)) throw new LocalizedError('accounts.errors.duplicateUsername')
     const account = {
       id: nextAccountId,
       username: payload.username,
@@ -182,12 +184,12 @@ export default {
   async updateAccount(id, payload) {
     await delay()
     const { actor, target } = managedAccount(id)
-    if ('role' in payload && (!canChangeAccountRole(actor.role, target.role, actor.id, id) || ![ROLE.ADMIN, ROLE.OPERATOR].includes(payload.role))) throw new Error('不能修改本人或管理员账户的角色')
-    if ('enabled' in payload && (typeof payload.enabled !== 'boolean' || !canToggleAccountEnabled(actor.role, target.role, actor.id, id, target.enabled))) throw new Error('不能禁用本人或管理员账户')
+    if ('role' in payload && (!canChangeAccountRole(actor.role, target.role, actor.id, id) || ![ROLE.ADMIN, ROLE.OPERATOR].includes(payload.role))) throw new LocalizedError('accounts.errors.lockedRole')
+    if ('enabled' in payload && (typeof payload.enabled !== 'boolean' || !canToggleAccountEnabled(actor.role, target.role, actor.id, id, target.enabled))) throw new LocalizedError('accounts.errors.lockedStatus')
     // 与 resetPassword 一致：id 不存在必须报错。
     // 若静默返回 {}，页面会显示「保存成功」，而写得其实是一次不存在的更新，
     // 且返回的空对象会把该行渲染成空白 —— 只有真实后端会拒绝时才发现。
-    if (!accounts.some((a) => a.id === id)) throw new Error('账户不存在')
+    if (!accounts.some((a) => a.id === id)) throw new LocalizedError('errors.operations.account.NOT_FOUND')
     const changes = Object.fromEntries(['displayName', 'role', 'enabled', 'phone', 'email', 'remark'].filter(key => key in payload).map(key => [key, payload[key]]))
     accounts = accounts.map((a) => (a.id === id ? { ...a, ...changes, updatedAt: formatDateTime(new Date()) } : a))
     return { ...accounts.find((a) => a.id === id) }
@@ -196,7 +198,7 @@ export default {
   async deleteAccount(id) {
     await delay()
     const { actor, target } = managedAccount(id)
-    if (!canDeleteAccount(actor.role, target.role, actor.id, id)) throw new Error('不能删除本人或管理员账户')
+    if (!canDeleteAccount(actor.role, target.role, actor.id, id)) throw new LocalizedError('accounts.errors.lockedDelete')
     accounts = accounts.filter((a) => a.id !== id)
     const index = credentials.findIndex(item => item.accountId === id)
     if (index >= 0) credentials.splice(index, 1)
@@ -205,7 +207,7 @@ export default {
   async resetPassword(id) {
     await delay()
     const { actor, target } = managedAccount(id)
-    if (!canResetAccountPassword(actor.role, target.role, actor.id, id)) throw new Error('不能重置本人或管理员账户的密码')
+    if (!canResetAccountPassword(actor.role, target.role, actor.id, id)) throw new LocalizedError('accounts.errors.lockedReset')
     return { temporaryPassword: setTemporaryPassword(target) }
   },
 
@@ -225,11 +227,13 @@ export default {
     const allowed = THRESHOLD_KEYS.map((k) => k.key)
     const unknown = Object.keys(payload).filter((k) => !allowed.includes(k))
     if (unknown.length) {
-      throw new Error(`阈值键不合法：${unknown.join('、')}（合法键：${allowed.join('、')}）`)
+      throw new LocalizedError('common.thresholds.invalidKeys', { keys: unknown.join(', '), allowed: allowed.join(', ') })
     }
     for (const { key, protocolLowerBound } of THRESHOLD_KEYS) {
       const value = payload[key]
-      if (!Number.isInteger(value) || value < protocolLowerBound || value > THRESHOLD_MAX) throw new Error(`${key} 阈值须为 ${protocolLowerBound}–${THRESHOLD_MAX} 的整数`)
+      if (!Number.isInteger(value) || value < protocolLowerBound || value > THRESHOLD_MAX) {
+        throw new LocalizedError('common.thresholds.invalidValue', { key, min: protocolLowerBound, max: THRESHOLD_MAX })
+      }
     }
     thresholds = { ...thresholds, ...payload }
     return { ...thresholds }
@@ -238,18 +242,20 @@ export default {
   // ——— 监控（需求 1.3）———
 
   async getHealth(options) {
-    if (!hasPermission(currentAccount().role, PERMISSION.MONITOR_VIEW)) throw new Error('没有监控查看权限')
+    if (!hasPermission(currentAccount().role, PERMISSION.MONITOR_VIEW)) throw new LocalizedError('errors.permissions.monitoring')
     return readHealth(options)
   },
 
   async getHostResources(options) {
-    if (!hasPermission(currentAccount().role, PERMISSION.MONITOR_VIEW)) throw new Error('没有监控查看权限')
+    if (!hasPermission(currentAccount().role, PERMISSION.MONITOR_VIEW)) throw new LocalizedError('errors.permissions.monitoring')
     return readHostResources(options)
   },
   async getRecaptureScenario() { currentAccount(); return { scenario: recaptureScenario, userId: recaptureScenario.startsWith('document-') ? '' : 'U900' } },
   async setRecaptureScenario(scenario) {
-    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new Error('没有申请人查看权限')
-    if (!['default','original','deleted','face','complete','failed','document-original','document-deleted','document-face','document-complete'].includes(scenario)) throw new Error('未知的重采样例状态')
+    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new LocalizedError('errors.permissions.applicants')
+    if (!['default','original','deleted','face','complete','failed','document-original','document-deleted','document-face','document-complete'].includes(scenario)) {
+      throw new LocalizedError('applicants.recaptureAcceptance.invalidScenario')
+    }
     recaptureScenario = scenario
     if (scenario === 'default') ({ logs, applicants, subjects } = defaultBusiness)
     else {
@@ -267,7 +273,7 @@ export default {
 
   async listApplicants({ page = 1, pageSize = 20, userId = '', startTime = '', endTime = '', sortBy = '', sortOrder = '' } = {}) {
     await delay()
-    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new Error('没有申请人查看权限')
+    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new LocalizedError('errors.permissions.applicants')
     const id = userId.trim()
     const filtered = applicants.filter(person => {
       if (id && person.userId !== id) return false
@@ -283,9 +289,9 @@ export default {
 
   async getApplicant(userId) {
     await delay()
-    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new Error('没有申请人查看权限')
+    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new LocalizedError('errors.permissions.applicants')
     const person = applicants.find(item => item.userId === userId)
-    if (!person) throw new Error('申请人不存在或已不在库中')
+    if (!person) throw new LocalizedError('errors.operations.applicant.NOT_FOUND')
     return {
       ...person,
       records: person.records.map(record => ({ ...record })),
@@ -296,11 +302,11 @@ export default {
   // 模拟 GUI 后端查询当前 PostgreSQL 入库记录，再返回 MinIO 图像链接。
   async getUserImage({ userId, feature, fingerPosition = null } = {}) {
     await delay()
-    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new Error('没有图像查看权限')
+    if (!hasPermission(currentAccount().role, PERMISSION.APPLICANT_VIEW)) throw new LocalizedError('errors.permissions.images')
     const person = subjects.find(item => item.userId === userId)
     const record = latestEnrollmentRecord(person?.records.filter(item => item.feature === feature
       && (feature !== 'finger' || !fingerPosition || item.fingerPosition === fingerPosition)))
-    const deleted = !record && (person?.changes.some(change => change.operation === '删除' && change.feature === feature)
+    const deleted = !record && (person?.changes.some(change => change.operation === 'delete' && change.feature === feature)
       || (!person && logs.some(log => log.userId === userId && log.feature === feature && log.api === 'delete' && log.result === 'success')))
     return {
       userId, feature, fingerPosition: record?.fingerPosition ?? fingerPosition,
@@ -322,7 +328,7 @@ export default {
 
   async getLog(requestId) {
     const { items } = await this.listLogs({ requestId, page: 1, pageSize: 1 })
-    if (!items.length) throw new Error('未找到对应的请求日志')
+    if (!items.length) throw new LocalizedError('errors.operations.log.NOT_FOUND')
     return items[0]
   },
 

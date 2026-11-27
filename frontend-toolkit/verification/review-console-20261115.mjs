@@ -29,7 +29,7 @@ const log = page.getByRole('dialog', { name: '请求详情', exact: true })
 const person = page.getByRole('dialog', { name: '申请人详情', exact: true })
 const preview = page.getByRole('dialog', { name: '入库图像详情', exact: true })
 async function openLog(id) {
-  await page.locator('.request-table .el-table__row').filter({ hasText: id }).click()
+  await page.locator('.request-table .el-table__row').filter({ hasText: id }).getByRole('button', { name: '查看详情', exact: true }).click()
   await log.waitFor()
   await page.waitForFunction(() => Math.abs(document.querySelector('.request-log-drawer').getBoundingClientRect().right - innerWidth) < 1)
 }
@@ -70,12 +70,16 @@ async function imageGeometry() {
   }
   return frames[0].y
 }
-async function previewGeometry(label) {
+async function previewGeometry(label, kind) {
   await page.waitForFunction(() => ![...document.querySelectorAll('.el-overlay')].some(node => /enter-active/.test(node.className)))
   await paint()
   const bounds = await preview.locator('.enrollment-preview').boundingBox(), viewport = page.viewportSize()
   assert.ok(bounds.y >= 16 - .1 && bounds.y + bounds.height <= viewport.height - 16 + .1, `${label}: ${JSON.stringify(bounds)}`)
-  for (const control of [preview.locator('.el-dialog__header'), preview.locator('.el-dialog__headerbtn'), preview.getByRole('button', { name: '关闭图像', exact: true })]) {
+  const footerClose = preview.getByRole('button', { name: '关闭预览', exact: true })
+  assert.equal(await footerClose.count(), Number(kind === 'face'))
+  const controls = [preview.locator('.el-dialog__header'), preview.locator('.el-dialog__headerbtn')]
+  if (kind === 'face') controls.push(footerClose)
+  for (const control of controls) {
     const box = await control.boundingBox()
     assert.ok(box.y >= 16 - .1 && box.y + box.height <= viewport.height - 16 + .1)
   }
@@ -99,7 +103,7 @@ try {
   await button('登录').click(); await page.waitForURL('**/monitor'); await loaded()
 
   await go('/audits'); await footer().locator('.btn-next').click(); await loaded()
-  await page.getByPlaceholder('输入完整账号').fill('admin'); await page.getByPlaceholder('输入完整账号').press('Enter'); await loaded()
+  await page.getByPlaceholder('输入完整用户名').fill('admin'); await page.getByPlaceholder('输入完整用户名').press('Enter'); await loaded()
   assert.equal(await total(), 33)
   assert.equal((await footer().locator('.el-pager .is-active').innerText()).trim(), '1')
   assert.ok((await table().locator('.el-table__row td:nth-child(2)').allTextContents()).every(text => text.trim() === 'admin'))
@@ -163,17 +167,17 @@ try {
     await page.setViewportSize({ width, height }); await go('/applicants'); await openPerson('U001')
     await person.getByRole('tab', { name: '当前入库图像', exact: true }).click()
     for (const [kind, selector] of [['face', '[data-modality="face"] .enrollment-image'], ['finger', '[data-finger="right_little"] .enrollment-image']]) {
-      await person.locator(selector).click(); await preview.waitFor(); await previewGeometry(`${kind} preview`)
+      await person.locator(selector).click(); await preview.waitFor(); await previewGeometry(`${kind} preview`, kind)
       await page.screenshot({ path: `${out}/${kind}-preview-${width}-${height}.png` })
-      await page.setViewportSize({ width, height: height - 180 }); await previewGeometry(`${kind} resized preview`)
+      await page.setViewportSize({ width, height: height - 180 }); await previewGeometry(`${kind} resized preview`, kind)
       await preview.locator('.el-dialog__body').evaluate(node => node.scrollTop = node.scrollHeight)
-      await previewGeometry(`${kind} scrolled preview`)
-      await preview.getByRole('button', { name: '关闭图像', exact: true }).click(); await preview.waitFor({ state: 'hidden' })
+      await previewGeometry(`${kind} scrolled preview`, kind)
+      await preview.locator('.el-dialog__headerbtn').click(); await preview.waitFor({ state: 'hidden' })
       await page.setViewportSize({ width, height })
     }
     await closeDrawer(person)
   }
-  pass('face/finger previews retain 16px viewport margins, visible title and both close controls through resizing and internal scrolling')
+  pass('face/finger previews retain 16px viewport margins, a visible title and header close control through resizing and internal scrolling')
 
   await go('/accounts')
   for (const [width, height] of [[1422, 804], [1280, 720], [624, 850]]) {

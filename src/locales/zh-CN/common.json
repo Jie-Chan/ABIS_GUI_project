@@ -5,12 +5,98 @@
   "close": "关闭",
   "queryFilters": "查询条件",
   "detail": "查看详情",
-  "closeImage": "关闭图像",
+  "closePreview": "关闭预览",
   "all": "全部",
   "language": "语言",
+  "actions": { "cancel": "取消", "confirm": "确定", "save": "保存" },
+  "confirmationTitle": "二次确认",
   "exportCsv": "导出 CSV",
   "exportStarted": "导出已开始",
   "exportFailed": "导出失败",
+  "queryResults": {
+    "retained": "查询失败，当前显示上一次查询结果",
+    "exportScope": "CSV 按当前结果的条件导出全部匹配记录：{filters}",
+    "condition": "{label}：{value}",
+    "unfiltered": "无筛选条件"
+  },
+  "discardChanges": {
+    "title": "未保存的修改",
+    "accountQuestion": "放弃未保存的账户修改？",
+    "discard": "放弃修改",
+    "keepEditing": "继续编辑"
+  },
+  "thresholds": {
+    "fields": {
+      "face": "人脸 1:N 查重相似度阈值",
+      "finger": "指纹 1:N 查重相似度阈值"
+    },
+    "range": "有效范围 {min}–{max}，整数",
+    "required": "请输入阈值",
+    "invalidRange": "请输入 {min}–{max} 的整数",
+    "belowMinimum": "当前为 {value}，不得低于协议生效下限 {min}。",
+    "priority": "调用方指定阈值时，以请求值为准。",
+    "saveChanges": "保存修改",
+    "fillDefaults": "填入默认值",
+    "unsaved": "未保存",
+    "saved": "阈值已保存",
+    "waitBeforeLeaving": "请等待当前操作完成后再离开",
+    "confirmSave": "保存阈值修改？",
+    "change": "{label}：{before} → {after}",
+    "confirmDiscard": "放弃未保存的阈值修改？",
+    "discardEffect": "离开后，本次编辑的阈值将被丢弃。",
+    "invalidKeys": "阈值键不合法：{keys}（合法键：{allowed}）",
+    "invalidValue": "{key} 阈值须为 {min}–{max} 的整数"
+  },
+  "pageTitle": {
+    "consoleName": "ABIS 管理控制台",
+    "format": "{page} - {consoleName}",
+    "routes": {
+      "login": "登录",
+      "monitor": "服务状态",
+      "host-resources": "主机资源",
+      "applicants": "申请人列表",
+      "threshold": "阈值配置",
+      "accounts": "账户管理",
+      "logs": "日志查询",
+      "audits": "审计查询",
+      "recapture-acceptance": "重采验收"
+    }
+  },
+  "login": {
+    "username": "用户名",
+    "password": "密码",
+    "submit": "登录"
+  },
+  "navigation": {
+    "label": "控制台导航",
+    "settings": "设置",
+    "more": "更多",
+    "accountMenu": "账户菜单",
+    "profile": "个人信息",
+    "accountTitle": "{name}（{role}）",
+    "roleUnknown": "角色未识别",
+    "readOnlyRole": "当前账户角色未识别，仅允许查看数据。",
+    "logoutTitle": "提示",
+    "logoutConfirm": "确认退出登录？",
+    "logoutWarning": "本地已退出，服务端注销未确认：{reason}"
+  },
+  "passwordVisibility": {
+    "show": "显示密码",
+    "hide": "隐藏密码"
+  },
+  "validation": {
+    "usernameRequired": "请输入用户名",
+    "passwordRequired": "请输入密码",
+    "displayNameRequired": "请输入姓名",
+    "roleRequired": "请选择角色",
+    "emailInvalid": "请输入有效的邮箱地址",
+    "oldPasswordRequired": "请输入原密码",
+    "newPasswordRequired": "请输入新密码",
+    "confirmPasswordRequired": "请再次输入新密码",
+    "passwordMinLength": "新密码至少包含 {min} 个字符",
+    "passwordSameAsCurrent": "新密码不能与原密码相同",
+    "passwordMismatch": "两次输入的新密码不一致"
+  },
   "pagination": {
     "label": "列表操作与分页",
     "pageSize": "每页条数",

@@ -2,7 +2,7 @@
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { consoleDisplayConfig } from '@/utils/consoleDisplay'
 import { formatDateTime } from '@/utils/datetime'
-import { t } from '@/locales'
+import { locale, t } from '@/locales'
 
 const range = defineModel({ type: Array, default: () => [] })
 const { timeRangeShortcuts } = consoleDisplayConfig
@@ -55,7 +55,7 @@ function confirm() {
 function clear() { range.value = []; opened.value = false }
 </script>
 <template>
-  <el-date-picker v-if="!narrow" v-model="range" type="datetimerange" :shortcuts="shortcuts" value-format="YYYY-MM-DD HH:mm:ss" :start-placeholder="dateText('startTime')" :end-placeholder="dateText('endTime')" popper-class="query-date-popper" />
+  <el-date-picker v-if="!narrow" :key="locale" v-model="range" type="datetimerange" :shortcuts="shortcuts" value-format="YYYY-MM-DD HH:mm:ss" :start-placeholder="dateText('startTime')" :end-placeholder="dateText('endTime')" popper-class="query-date-popper" />
   <div v-else class="range-field">
     <button type="button" class="range-trigger" :aria-label="dateText('select')" @click="open">
       <span :class="{ placeholder: !range?.[0] }">{{ range?.[0] || dateText('startTime') }}</span><span class="separator">{{ dateText('separator') }}</span><span :class="{ placeholder: !range?.[1] }">{{ range?.[1] || dateText('endTime') }}</span>

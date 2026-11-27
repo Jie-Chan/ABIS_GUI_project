@@ -1,0 +1,142 @@
+{
+  "business": [
+    {
+      "code": 200,
+      "message": "Processing successful",
+      "aliases": ["Processing success"],
+      "labels": {
+        "zh-CN": "处理成功",
+        "en-US": "Processing successful",
+        "fr-FR": "Traitement réussi"
+      }
+    },
+    {
+      "code": 600,
+      "message": "Processing fail",
+      "labels": {
+        "zh-CN": "处理失败",
+        "en-US": "Processing failed",
+        "fr-FR": "Échec du traitement"
+      }
+    },
+    {
+      "code": 610,
+      "message": "Processing fail",
+      "labels": {
+        "zh-CN": "处理失败",
+        "en-US": "Processing failed",
+        "fr-FR": "Échec du traitement"
+      }
+    },
+    {
+      "code": 611,
+      "message": "User already exists",
+      "labels": {
+        "zh-CN": "用户已存在",
+        "en-US": "User already exists",
+        "fr-FR": "L’utilisateur existe déjà"
+      }
+    },
+    {
+      "code": 4000001,
+      "message": "Non-existent user objects",
+      "labels": {
+        "zh-CN": "用户不存在",
+        "en-US": "User does not exist",
+        "fr-FR": "L’utilisateur n’existe pas"
+      }
+    },
+    {
+      "code": 4000002,
+      "message": "UUID is empty",
+      "labels": {
+        "zh-CN": "UUID 为空",
+        "en-US": "UUID is empty",
+        "fr-FR": "L’UUID est vide"
+      }
+    },
+    {
+      "code": 4000003,
+      "message": "Unknown feature type",
+      "labels": {
+        "zh-CN": "未知的生物特征类型",
+        "en-US": "Unknown biometric feature type",
+        "fr-FR": "Type de caractéristique biométrique inconnu"
+      }
+    },
+    {
+      "code": 4000004,
+      "message": "Feature base64 decoding failure",
+      "labels": {
+        "zh-CN": "生物特征 Base64 解码失败",
+        "en-US": "Failed to decode the Base64 biometric feature",
+        "fr-FR": "Échec du décodage de la caractéristique biométrique en Base64"
+      }
+    },
+    {
+      "code": 4000005,
+      "message": "Incoming thresholds are not legal",
+      "labels": {
+        "zh-CN": "传入的阈值不合法",
+        "en-US": "The supplied thresholds are invalid",
+        "fr-FR": "Les seuils fournis sont invalides"
+      }
+    },
+    {
+      "code": 4000006,
+      "message": "The number of features in the ratio must be greater than 0",
+      "labels": {
+        "zh-CN": "用于比对的特征数量必须大于 0",
+        "en-US": "The number of features to compare must be greater than 0",
+        "fr-FR": "Le nombre de caractéristiques à comparer doit être supérieur à 0"
+      }
+    },
+    {
+      "code": 4000007,
+      "message": "There are no biometrics for this user in the library",
+      "labels": {
+        "zh-CN": "库中没有该用户的生物特征记录",
+        "en-US": "No biometrics are stored for this user",
+        "fr-FR": "Aucune donnée biométrique n’est enregistrée pour cet utilisateur"
+      }
+    },
+    {
+      "code": 5000001,
+      "message": "Photographs of fingerprints that are not valid",
+      "labels": {
+        "zh-CN": "指纹照片无效",
+        "en-US": "Invalid fingerprint photo",
+        "fr-FR": "Photo d’empreinte digitale non valide"
+      }
+    },
+    {
+      "code": 6000001,
+      "message": "Photographs of face that are not valid photo",
+      "aliases": ["Photographs of face that are not valid"],
+      "labels": {
+        "zh-CN": "人脸照片无效",
+        "en-US": "Invalid face photo",
+        "fr-FR": "Photo de visage non valide"
+      }
+    },
+    {
+      "code": 6000002,
+      "message": "No face detected in the photo Please provide a single clear photo of your face",
+      "labels": {
+        "zh-CN": "照片中未检测到人脸。请提供一张清晰的本人照片。",
+        "en-US": "No face detected in the photo. Please provide a single clear photo of your face.",
+        "fr-FR": "Aucun visage détecté sur la photo. Veuillez fournir une seule photo nette de votre visage."
+      }
+    }
+  ],
+  "system": [
+    {
+      "message": "All connection attempts failed",
+      "labels": {
+        "zh-CN": "连接失败",
+        "en-US": "Connection failed",
+        "fr-FR": "Échec de la connexion"
+      }
+    }
+  ]
+}

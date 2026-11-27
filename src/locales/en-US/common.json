@@ -5,12 +5,98 @@
   "close": "Close",
   "queryFilters": "Search filters",
   "detail": "View details",
-  "closeImage": "Close image",
+  "closePreview": "Close preview",
   "all": "All",
   "language": "Language",
+  "actions": { "cancel": "Cancel", "confirm": "Confirm", "save": "Save" },
+  "confirmationTitle": "Confirm action",
   "exportCsv": "Export CSV",
   "exportStarted": "Export started",
   "exportFailed": "Export failed",
+  "queryResults": {
+    "retained": "Search failed. Showing results from the last successful search.",
+    "exportScope": "CSV exports all records matching the filters applied to these results: {filters}",
+    "condition": "{label}: {value}",
+    "unfiltered": "No filters"
+  },
+  "discardChanges": {
+    "title": "Unsaved changes",
+    "accountQuestion": "Discard unsaved changes to this account?",
+    "discard": "Discard changes",
+    "keepEditing": "Keep editing"
+  },
+  "thresholds": {
+    "fields": {
+      "face": "Face similarity threshold (1:N deduplication)",
+      "finger": "Fingerprint similarity threshold (1:N deduplication)"
+    },
+    "range": "Valid range: whole numbers from {min} to {max}",
+    "required": "Enter a threshold.",
+    "invalidRange": "Enter a whole number from {min} to {max}.",
+    "belowMinimum": "The current value is {value}. The protocol minimum is {min}.",
+    "priority": "A threshold specified in the request takes precedence.",
+    "saveChanges": "Save changes",
+    "fillDefaults": "Fill in default values",
+    "unsaved": "Unsaved changes",
+    "saved": "Thresholds saved",
+    "waitBeforeLeaving": "Wait for the operation to finish before leaving the page.",
+    "confirmSave": "Save threshold changes?",
+    "change": "{label}: {before} → {after}",
+    "confirmDiscard": "Discard unsaved threshold changes?",
+    "discardEffect": "Leaving this page will discard your threshold changes.",
+    "invalidKeys": "Invalid threshold keys ({keys}). Allowed keys are {allowed}.",
+    "invalidValue": "Enter a whole number from {min} to {max} for the {key} threshold."
+  },
+  "pageTitle": {
+    "consoleName": "ABIS Administration Console",
+    "format": "{page} - {consoleName}",
+    "routes": {
+      "login": "Sign in",
+      "monitor": "Service Status",
+      "host-resources": "Host Resources",
+      "applicants": "Applicants",
+      "threshold": "Thresholds",
+      "accounts": "Account Management",
+      "logs": "Request Logs",
+      "audits": "Audit Logs",
+      "recapture-acceptance": "Recapture Acceptance"
+    }
+  },
+  "login": {
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in"
+  },
+  "navigation": {
+    "label": "Console navigation",
+    "settings": "Settings",
+    "more": "More",
+    "accountMenu": "Account menu",
+    "profile": "Profile",
+    "accountTitle": "{name} ({role})",
+    "roleUnknown": "Unrecognized role",
+    "readOnlyRole": "Your account role is unrecognized. You can view data in read-only mode.",
+    "logoutTitle": "Sign out",
+    "logoutConfirm": "Sign out of the console?",
+    "logoutWarning": "You were signed out locally. Server sign-out could not be confirmed. {reason}"
+  },
+  "passwordVisibility": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
+  "validation": {
+    "usernameRequired": "Enter a username.",
+    "passwordRequired": "Enter your password.",
+    "displayNameRequired": "Enter a name.",
+    "roleRequired": "Select a role.",
+    "emailInvalid": "Enter a valid email address.",
+    "oldPasswordRequired": "Enter your current password.",
+    "newPasswordRequired": "Enter a new password.",
+    "confirmPasswordRequired": "Enter the new password again.",
+    "passwordMinLength": "Use at least {min} characters for your new password.",
+    "passwordSameAsCurrent": "Use a password different from your current one.",
+    "passwordMismatch": "The passwords do not match."
+  },
   "pagination": {
     "label": "Table actions and pagination",
     "pageSize": "Rows per page",

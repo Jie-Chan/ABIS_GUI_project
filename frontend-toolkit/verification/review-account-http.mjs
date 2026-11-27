@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import { stubHealth } from './host-overview-fixture.mjs'
 
 const base = new URL(process.env.ABIS_PREVIEW_URL || 'http://127.0.0.1:5186').origin
 assert.match(await (await fetch(`${base}/src/api/index.js`)).text(), /"VITE_USE_MOCK": "true"/)
@@ -16,16 +17,22 @@ try {
     const context = await browser.newContext({ viewport: { width: 1422, height: 804 }, locale: 'zh-CN', reducedMotion: 'reduce' })
     if (disableUUID) await context.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true }))
     page = await context.newPage(); page.setDefaultTimeout(10000)
+    const healthEndpoint = await stubHealth(page, base)
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
     page.on('request', request => {
       const url = new URL(request.url())
-      if (['fetch', 'xhr'].includes(request.resourceType()) && (url.origin !== base || /^\/(admin-api|abis-admin)(\/|$)/.test(url.pathname))) backendRequests.push(request.url())
+      if (['fetch', 'xhr'].includes(request.resourceType()) && !request.url().startsWith(healthEndpoint)
+        && (url.origin !== base || /^\/(admin-api|abis-admin)(\/|$)/.test(url.pathname))) backendRequests.push(request.url())
     })
     const button = name => page.getByRole('button', { name, exact: true })
     const loaded = () => page.waitForFunction(() => !document.querySelector('.el-loading-mask,.el-button.is-loading'))
     const field = (dialog, name) => dialog.locator('.el-form-item').filter({ has: page.locator('.el-form-item__label').filter({ hasText: new RegExp(`^${name}$`) }) }).locator('input,textarea')
-    const confirm = () => page.locator('.el-message-box').getByRole('button', { name: '确定', exact: true }).click()
+    const confirm = (name = '确定') => page.locator('.el-message-box').getByRole('button', { name, exact: true }).click()
+    async function clickBackdrop() {
+      await page.mouse.click(2, 2)
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    }
     async function checkLogin(username, password, oldPassword) {
       const result = await page.evaluate(async ({ username, password, oldPassword }) => {
         const api = (await import('/src/api/index.js')).default
@@ -41,8 +48,15 @@ try {
       }, { username, password, oldPassword })
       assert.deepEqual(result, { username, previousRejected: true })
     }
+    const resetPrompt = page.getByRole('dialog', { name: '二次确认', exact: true })
+    async function openReset(username) {
+      await button(`更多：${username}`).click()
+      await page.getByRole('menuitem', { name: '重置密码', exact: true }).click()
+      await resetPrompt.waitFor()
+    }
     async function reset(username) {
-      await button(`更多：${username}`).click(); await page.getByRole('menuitem', { name: '重置密码', exact: true }).click(); await confirm()
+      await openReset(username)
+      await confirm('重置密码')
       const result = page.getByRole('dialog', { name: '密码重置结果', exact: true }); await result.waitFor()
       const password = await result.getByLabel('账户密码', { exact: true }).inputValue()
       assert.match(password, /^Demo-\d+-[0-9a-f]{8}$/)
@@ -56,13 +70,21 @@ try {
     await page.locator('.login-content input').nth(0).fill('admin'); await page.locator('.login-content input').nth(1).fill('admin123')
     await button('登录').click(); await page.waitForURL('**/monitor'); await loaded()
     await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/accounts')); await page.waitForURL('**/accounts'); await loaded()
+    const createForm = page.getByRole('dialog', { name: '新建账户', exact: true })
+    await button('新建账户').click()
+    await createForm.waitFor()
+    await clickBackdrop()
+    await createForm.waitFor({ state: 'hidden' })
     const created = []
     for (const withContact of [false, true]) {
       const username = withContact ? 'qa.http.contact' : 'qa.http.empty'
       await button('新建账户').click()
-      const form = page.getByRole('dialog', { name: '新建账户', exact: true })
+      const form = createForm
       await field(form, '用户名').fill(username); await field(form, '姓名').fill(withContact ? '完整联系方式' : '选填全部留空')
       if (withContact) { await field(form, '电话').fill('13800138000'); await field(form, '邮箱').fill('contact@example.test') }
+      await clickBackdrop()
+      assert.ok(await form.isVisible())
+      assert.equal(await field(form, '用户名').inputValue(), username)
       await form.getByRole('button', { name: '确定', exact: true }).click(); await confirm()
       const result = page.getByRole('dialog', { name: '账户创建结果', exact: true }); await result.waitFor()
       const password = await result.getByLabel('账户密码', { exact: true }).inputValue()
@@ -76,6 +98,27 @@ try {
       created.push({ username, password, id: accounts[0].id })
       pass(`${mode}: ${withContact ? 'valid phone/email' : 'all optional fields empty'} creates exactly one enabled account and shows a usable initial password`)
     }
+    const editForm = page.getByRole('dialog', { name: '编辑账户', exact: true })
+    const editedRow = page.locator('.el-table__row').filter({ hasText: created[0].username })
+    await editedRow.getByRole('button', { name: '编辑', exact: true }).click()
+    const remark = field(editForm, '备注')
+    assert.equal(await remark.inputValue(), '')
+    await remark.fill('临时备注')
+    await clickBackdrop()
+    assert.ok(await editForm.isVisible())
+    assert.equal(await remark.inputValue(), '临时备注')
+    await remark.fill('')
+    await clickBackdrop()
+    await editForm.waitFor({ state: 'hidden' })
+    pass(`${mode}: backdrop protects new and edited drafts, and closes a pristine or reverted form`)
+
+    await openReset(created[1].username)
+    assert.match(await resetPrompt.innerText(), /原密码将失效/)
+    assert.ok(await resetPrompt.getByRole('button', { name: '取消', exact: true }).evaluate(node => node === document.activeElement))
+    await page.keyboard.press('Enter')
+    await resetPrompt.waitFor({ state: 'hidden' })
+    await checkLogin(created[1].username, created[1].password)
+    pass(`${mode}: password reset defaults to Cancel and Enter preserves the working password`)
     const temporaryPassword = await reset(created[1].username)
     await checkLogin(created[1].username, temporaryPassword, created[1].password)
     pass(`${mode}: password reset shows a usable replacement and rejects the original password`)

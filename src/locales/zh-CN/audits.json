@@ -14,24 +14,31 @@
     "afterValue": "变更后值",
     "failureCategory": "失败类别"
   },
-  "operatorPlaceholder": "输入完整账号",
+  "operatorPlaceholder": "输入完整用户名",
   "detailTitle": "审计记录详情",
   "queryFailed": "查询审计记录失败",
   "retryQuery": "查询失败，请重试",
   "noRecords": "暂无匹配记录",
   "notRecorded": "未记录",
   "roles": { "admin": "管理员", "operator": "运维员" },
+  "thresholdTargets": {
+    "thresholds": "匹配阈值",
+    "face": "人脸 1:N 查重阈值",
+    "finger": "指纹 1:N 查重阈值"
+  },
+  "accountChange": "{role} / {status}",
+  "thresholdChange": "人脸 {face}，指纹 {finger}",
   "results": { "success": "成功", "fail": "失败" },
   "actions": {
     "login": "登录",
-    "logout": "登出",
-    "change password": "本人改密",
+    "logout": "退出登录",
+    "change password": "修改密码",
     "update matching threshold": "修改匹配阈值",
-    "create user": "创建账户",
+    "create user": "新建账户",
     "update user": "编辑账户",
     "Enable user": "启用账户",
     "Disable user": "禁用账户",
-    "reset password": "密码重置",
+    "reset password": "重置密码",
     "delete user": "删除账户"
   },
   "failureCategories": {

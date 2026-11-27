@@ -2,17 +2,19 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { stubHealth } from './host-overview-fixture.mjs'
 
 const base = new URL(process.env.ABIS_PREVIEW_URL || 'http://127.0.0.1:5186').origin
 const out = process.env.ABIS_QA_OUTPUT_DIR || fileURLToPath(new URL('./qa-output/time-sorts-20261116/', import.meta.url))
 await fs.mkdir(out, { recursive: true }); await fs.rm(`${out}/failure.png`, { force: true })
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: 'zh-CN', timezoneId: 'Asia/Shanghai', reducedMotion: 'reduce' })
+const healthEndpoint = await stubHealth(page, base)
 page.setDefaultTimeout(10000)
 const checks = [], geometry = [], errors = [], backendRequests = []
 let failure = null
 page.on('pageerror', error => errors.push(error.message))
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
-page.on('request', request => { const url = new URL(request.url()); if (['fetch','xhr'].includes(request.resourceType()) && (url.origin !== base || /^\/(abis-admin|admin-api)(\/|$)/.test(url.pathname))) backendRequests.push(request.url()) })
+page.on('request', request => { const url = new URL(request.url()); if (['fetch','xhr'].includes(request.resourceType()) && !request.url().startsWith(healthEndpoint) && (url.origin !== base || /^\/(abis-admin|admin-api)(\/|$)/.test(url.pathname))) backendRequests.push(request.url()) })
 const pass = text => { checks.push(text); console.log('PASS', text) }
 const button = name => page.getByRole('button', { name, exact: true })
 const loaded = () => page.waitForFunction(() => !document.querySelector('.el-loading-mask,.el-button.is-loading'))
@@ -86,15 +88,17 @@ try {
   await pageSize('50 条/页'); assert.equal(await activePage(), '1'); assert.deepEqual(await auditTimes(), auditRows(audits.ascending.slice(0, 50))); await pageNumber(2); assert.deepEqual(await auditTimes(), auditRows(audits.ascending.slice(50))); await direction('时间', 'descending'); assert.equal(await activePage(), '1'); assert.deepEqual(await auditTimes(), auditRows(audits.descending.slice(0, 50)))
   pass('audit time gains the same native symbol and keyboard controls; all 64 matches sort before pagination, repeated arrows retain direction/page, and page-size changes retain ordering')
 
-  await reset(); await pageSize('20 条/页'); await page.getByPlaceholder('输入完整账号', { exact: true }).fill('admin'); await selectField('结果', '成功'); await button('查询').click(); await settle()
+  await reset(); await pageSize('20 条/页'); await page.getByPlaceholder('输入完整用户名', { exact: true }).fill('admin'); await selectField('结果', '成功'); await button('查询').click(); await settle()
   const filtered = await page.evaluate(async () => { const api = (await import('/src/api/index.js')).default; return { descending: (await api.listAudits({ operator: 'admin', result: '成功', pageSize: 100, sortOrder: 'descending' })).items, ascending: (await api.listAudits({ operator: 'admin', result: '成功', pageSize: 100, sortOrder: 'ascending' })).items } }); assert.ok(filtered.ascending.length > 20); assert.equal(await total(), filtered.ascending.length); assert.deepEqual(await auditTimes(), auditRows(filtered.descending.slice(0, 20)))
-  await page.getByPlaceholder('输入完整账号', { exact: true }).fill('ops.zhang'); await direction('时间', 'ascending'); assert.equal(await page.getByPlaceholder('输入完整账号', { exact: true }).inputValue(), 'ops.zhang'); assert.deepEqual(await auditTimes(), auditRows(filtered.ascending.slice(0, 20))); const applied = await page.evaluate(() => window.timeSortAuditCalls.at(-1)); assert.equal(applied.operator, 'admin'); assert.equal(applied.result, '成功')
+  await page.getByPlaceholder('输入完整用户名', { exact: true }).fill('ops.zhang'); await direction('时间', 'ascending'); assert.equal(await page.getByPlaceholder('输入完整用户名', { exact: true }).inputValue(), 'ops.zhang'); assert.deepEqual(await auditTimes(), auditRows(filtered.ascending.slice(0, 20))); const applied = await page.evaluate(() => window.timeSortAuditCalls.at(-1)); assert.equal(applied.operator, 'admin'); assert.equal(applied.result, 'success')
   const csv = await csvRows(); assert.equal(csv.length, filtered.ascending.length + 1); assert.deepEqual(csv.slice(1).map(row => row[0]), auditRows(filtered.ascending)); assert.ok(csv.slice(1).every(row => row[1] === 'admin' && row[7] === '成功'))
   await pageNumber(2); assert.deepEqual(await auditTimes(), auditRows(filtered.ascending.slice(20))); const beforeFailure = await auditTimes(), beforeTotal = await total(); await page.evaluate(() => { window.timeSortRejectAudit = true }); await arrow('时间', 'descending').click(); await settle(); assert.deepEqual(await auditTimes(), beforeFailure); assert.equal(await total(), beforeTotal); assert.equal(await activePage(), '2'); assert.equal(await header('时间').getAttribute('aria-sort'), 'ascending'); await page.getByRole('alert').filter({ hasText: '审计排序读取失败，请重试' }).waitFor()
+  const retained = page.getByRole('alert').filter({ hasText: '查询失败，当前显示上一次查询结果' })
+  assert.match(await retained.locator('.query-failure-scope').innerText(), /操作人：admin.*结果：成功/)
   const failedCsv = await csvRows(); assert.deepEqual(failedCsv.slice(1).map(row => row[0]), auditRows(filtered.ascending))
   pass('audit sorting and CSV use the last applied filters rather than drafts; a failed sort retains rows, totals, page, actual direction and export snapshot')
 
-  await reset(); assert.equal(await page.getByPlaceholder('输入完整账号', { exact: true }).inputValue(), ''); assert.equal(await total(), 64); assert.equal(await activePage(), '1'); assert.equal(await header('时间').getAttribute('aria-sort'), 'descending'); assert.deepEqual(await auditTimes(), auditRows(audits.descending.slice(0, 20)))
+  await reset(); assert.equal(await page.getByPlaceholder('输入完整用户名', { exact: true }).inputValue(), ''); assert.equal(await total(), 64); assert.equal(await activePage(), '1'); assert.equal(await header('时间').getAttribute('aria-sort'), 'descending'); assert.deepEqual(await auditTimes(), auditRows(audits.descending.slice(0, 20)))
   const firstTime = (await auditTimes())[0]; await table().locator('.el-table__row').first().getByRole('button', { name: '查看详情', exact: true }).click(); const detail = page.getByRole('dialog', { name: '审计记录详情', exact: true }); await detail.waitFor(); assert.match(await detail.innerText(), new RegExp(firstTime)); await detail.locator('.el-dialog__headerbtn').click(); await detail.waitFor({ state: 'hidden' }); await page.waitForFunction(() => !document.querySelector('.el-message')); await page.screenshot({ path: `${out}/audit-native-sort-1280.png` })
   pass('audit reset restores newest-first defaults and audit detail remains available after sorting/filtering/failure recovery')
   assert.deepEqual(errors, []); assert.deepEqual(backendRequests, []); pass('zero browser errors and zero real-backend requests')

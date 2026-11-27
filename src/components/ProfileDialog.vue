@@ -1,46 +1,65 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
-import { ROLE_LABEL } from '@/constants/roles'
 import { buildConfirmationMessage } from '@/utils/confirmation'
 import { optionalAccountText } from '@/utils/account'
+import { focusFirstInvalidField } from '@/utils/form'
+import { t } from '@/locales'
 
 const visible = defineModel({ type: Boolean, default: false })
+defineEmits(['closed'])
 const auth = useAuthStore()
 const router = useRouter()
+const profileText = key => t(`accounts.profile.${key}`)
+const field = key => t(`accounts.fields.${key}`)
 const account = computed(() => auth.account || {})
-const roleLabel = computed(() => ROLE_LABEL[account.value.role] || '角色未识别')
+const roleLabel = computed(() => t(`audits.roles.${account.value.role}`, {}, t('common.navigation.roleUnknown')))
 const activeTab = ref('details')
 const loading = ref(false)
 const saving = ref(false)
 const confirming = ref(false)
 const busy = computed(() => saving.value || confirming.value)
-const loadError = ref('')
-const submitError = ref('')
+const loadFailure = shallowRef(null)
+const loadError = computed(() => loadFailure.value ? loadFailure.value.message || profileText('loadFailed') : '')
+const submitFailure = shallowRef(null)
+const submitError = computed(() => submitFailure.value ? submitFailure.value.message || t('errors.forms.password') : '')
 const formRef = ref(null)
-const passwordRequirement = '新密码至少 7 位'
+const oldPasswordInput = ref(null)
+const oldPasswordRejected = ref(false)
+const oldPasswordError = computed(() => oldPasswordRejected.value ? t('errors.operations.changePassword.INVALID_CREDENTIALS') : '')
+const oldPasswordInvalid = computed(() => formRef.value?.getField('oldPassword')?.validateState === 'error')
+const confirmPasswordInvalid = computed(() => formRef.value?.getField('confirmPassword')?.validateState === 'error')
+const minimumPasswordLength = 7
+const passwordRequirement = computed(() => t('common.validation.passwordMinLength', { min: minimumPasswordLength }))
 const newPasswordError = ref('')
 const emptyPassword = () => ({ oldPassword: '', newPassword: '', confirmPassword: '' })
 const password = ref(emptyPassword())
 const rules = {
-  oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
+  oldPassword: [{ required: true, message: () => t('common.validation.oldPasswordRequired'), trigger: 'blur' }],
   newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 7, message: passwordRequirement, trigger: ['blur', 'change'] },
-    { validator: (_, value, done) => done(value && value === password.value.oldPassword ? new Error('新密码不能与原密码相同') : undefined), trigger: 'blur' },
+    { required: true, message: () => t('common.validation.newPasswordRequired'), trigger: 'blur' },
+    { min: minimumPasswordLength, message: () => passwordRequirement.value, trigger: ['blur', 'change'] },
+    {
+      validator: (_, value, done) => done(value && value === password.value.oldPassword ? new Error(t('common.validation.passwordSameAsCurrent')) : undefined),
+      trigger: 'blur',
+    },
   ],
   confirmPassword: [
-    { required: true, message: '请再次输入新密码', trigger: 'blur' },
-    { validator: (_, value, done) => done(value && value !== password.value.newPassword ? new Error('两次输入的新密码不一致') : undefined), trigger: 'blur' },
+    { required: true, message: () => t('common.validation.confirmPasswordRequired'), trigger: 'blur' },
+    {
+      validator: (_, value, done) => done(value && value !== password.value.newPassword ? new Error(t('common.validation.passwordMismatch')) : undefined),
+      trigger: 'blur',
+    },
   ],
 }
 
 function clearPassword() {
   password.value = emptyPassword()
-  submitError.value = ''
+  submitFailure.value = null
+  oldPasswordRejected.value = false
   newPasswordError.value = ''
 }
 
@@ -54,10 +73,10 @@ watch(visible, async open => {
   await nextTick()
   formRef.value?.clearValidate()
   if (!open) return
-  loadError.value = ''
+  loadFailure.value = null
   loading.value = true
   try { await auth.refreshAccount() }
-  catch (error) { loadError.value = error.message || '读取个人信息失败，请稍后重试' }
+  catch (error) { loadFailure.value = error }
   finally { loading.value = false }
 })
 watch(activeTab, async () => {
@@ -69,11 +88,24 @@ onBeforeUnmount(clearPassword)
 
 async function savePassword() {
   if (activeTab.value !== 'password' || busy.value || loading.value || !auth.isLoggedIn || account.value.identityPending) return
-  submitError.value = ''
+  submitFailure.value = null
+  oldPasswordRejected.value = false
   confirming.value = true
+  if (!await formRef.value?.validate().catch(() => false)) {
+    confirming.value = false
+    await focusFirstInvalidField(formRef.value)
+    return
+  }
   try {
-    if (!await formRef.value?.validate().catch(() => false)) return
-    await ElMessageBox.confirm(buildConfirmationMessage('确认修改本人密码？', ['修改成功后需要重新登录。']), '二次确认', { type: 'warning' })
+    await ElMessageBox.confirm(
+      buildConfirmationMessage(profileText('confirmChange'), [profileText('relogin')]),
+      t('common.confirmationTitle'),
+      {
+        type: 'warning',
+        confirmButtonText: t('common.actions.confirm'),
+        cancelButtonText: t('common.actions.cancel'),
+      },
+    )
   } catch { return }
   finally { confirming.value = false }
   saving.value = true
@@ -83,55 +115,95 @@ async function savePassword() {
     clearPassword()
     visible.value = false
     await router.replace({ name: 'login' })
-    ElMessage.success('密码已修改，请重新登录')
+    ElMessage.success(profileText('changed'))
   } catch (error) {
-    submitError.value = error.message || '修改密码失败，请稍后重试'
+    if (error?.code === 'INVALID_CREDENTIALS') oldPasswordRejected.value = true
+    else submitFailure.value = error
   } finally { saving.value = false }
+  if (oldPasswordRejected.value) {
+    await nextTick()
+    oldPasswordInput.value?.focus()
+  }
 }
 </script>
 
 <template>
-  <el-dialog v-model="visible" class="personal-info-dialog" title="个人信息" width="560px" align-center :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy">
+  <el-dialog v-model="visible" class="personal-info-dialog" :title="t('common.navigation.profile')" width="560px" align-center
+    :close-on-click-modal="!busy" :close-on-press-escape="!busy" :show-close="!busy" @closed="$emit('closed')">
     <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" class="profile-error" />
     <el-tabs v-model="activeTab" class="profile-tabs">
-    <el-tab-pane label="基本资料" name="details" :disabled="busy">
+    <el-tab-pane :label="profileText('details')" name="details" :disabled="busy">
     <div v-loading="loading" class="profile-content">
       <el-descriptions :column="1" class="profile-details">
-        <el-descriptions-item label="账户 ID">{{ account.id ?? '-' }}</el-descriptions-item>
-        <el-descriptions-item label="用户名">{{ account.username || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="姓名">{{ account.displayName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="角色">{{ roleLabel }}</el-descriptions-item>
-        <el-descriptions-item label="电话">{{ optionalAccountText(account.phone) }}</el-descriptions-item>
-        <el-descriptions-item label="邮箱">{{ optionalAccountText(account.email) }}</el-descriptions-item>
-        <el-descriptions-item label="备注">{{ optionalAccountText(account.remark) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('id')">{{ account.id ?? '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="field('username')">{{ account.username || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="field('displayName')">{{ account.displayName || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="field('role')">{{ roleLabel }}</el-descriptions-item>
+        <el-descriptions-item :label="field('phone')">{{ optionalAccountText(account.phone) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('email')">{{ optionalAccountText(account.email) }}</el-descriptions-item>
+        <el-descriptions-item :label="field('remark')">{{ optionalAccountText(account.remark) }}</el-descriptions-item>
       </el-descriptions>
     </div>
     </el-tab-pane>
-    <el-tab-pane label="修改密码" name="password">
-    <section class="password-section" aria-label="修改密码">
+    <el-tab-pane :label="profileText('changePassword')" name="password">
+    <section class="password-section" :aria-label="profileText('changePassword')">
 
       <el-alert v-if="submitError" :title="submitError" type="error" :closable="false" class="profile-error" />
       <el-form ref="formRef" :model="password" :rules="rules" label-position="top" :disabled="busy || loading || account.identityPending" @validate="handlePasswordValidation" @submit.prevent="savePassword">
-        <el-form-item label="原密码" prop="oldPassword"><el-input v-model="password.oldPassword" type="password" show-password placeholder="请输入原密码" autocomplete="current-password" /></el-form-item>
-        <el-form-item label="新密码" prop="newPassword" :show-message="false">
-          <el-input v-model="password.newPassword" type="password" show-password placeholder="请输入新密码" autocomplete="new-password" aria-describedby="new-password-requirement" />
+        <el-form-item :label="profileText('oldPassword')" prop="oldPassword" :error="oldPasswordError">
+          <el-input
+            ref="oldPasswordInput"
+            v-model="password.oldPassword"
+            type="password"
+            show-password
+            :placeholder="t('common.validation.oldPasswordRequired')"
+            autocomplete="current-password"
+            :validate-event="!oldPasswordRejected"
+            :aria-invalid="oldPasswordInvalid || undefined"
+            :aria-describedby="oldPasswordInvalid ? 'old-password-error' : undefined"
+            @input="oldPasswordRejected = false"
+          />
+          <template #error="{ error }">
+            <span id="old-password-error" class="el-form-item__error" role="alert">{{ error }}</span>
+          </template>
+        </el-form-item>
+        <el-form-item :label="profileText('newPassword')" prop="newPassword" :show-message="false">
+          <el-input v-model="password.newPassword" type="password" show-password :placeholder="t('common.validation.newPasswordRequired')" autocomplete="new-password" aria-describedby="new-password-requirement" />
           <p id="new-password-requirement" class="password-requirement" :class="{ 'is-error': newPasswordError }" :role="newPasswordError ? 'alert' : undefined">{{ newPasswordError || passwordRequirement }}</p>
         </el-form-item>
-        <el-form-item label="确认新密码" prop="confirmPassword"><el-input v-model="password.confirmPassword" type="password" show-password placeholder="请再次输入新密码" autocomplete="new-password" @keyup.enter="savePassword" /></el-form-item>
+        <el-form-item :label="profileText('confirmPassword')" prop="confirmPassword">
+          <el-input
+            v-model="password.confirmPassword"
+            type="password"
+            show-password
+            :placeholder="t('common.validation.confirmPasswordRequired')"
+            autocomplete="new-password"
+            :aria-invalid="confirmPasswordInvalid || undefined"
+            :aria-describedby="confirmPasswordInvalid ? 'confirm-password-error' : undefined"
+            @keyup.enter="savePassword"
+          />
+          <template #error="{ error }">
+            <span id="confirm-password-error" class="el-form-item__error" role="alert">{{ error }}</span>
+          </template>
+        </el-form-item>
       </el-form>
-      <p class="password-note">修改成功后请重新登录。</p>
+      <p class="password-note">{{ profileText('relogin') }}</p>
     </section>
     </el-tab-pane>
     </el-tabs>
-    <template #footer><el-button :disabled="busy" @click="visible = false">关闭</el-button><el-button v-if="activeTab === 'password'" type="primary" :loading="saving" :disabled="loading || account.identityPending" @click="savePassword">保存新密码</el-button></template>
+    <template #footer>
+      <el-button :disabled="busy" @click="visible = false">{{ t('common.close') }}</el-button>
+      <el-button v-if="activeTab === 'password'" type="primary" :loading="saving" :disabled="loading || account.identityPending" @click="savePassword">{{ profileText('savePassword') }}</el-button>
+    </template>
   </el-dialog>
 </template>
 
 <style scoped>
-:global(.personal-info-dialog) { display: flex; flex-direction: column; max-height: 88dvh; }
-:global(.personal-info-dialog .el-dialog__body) { min-height: 0; overflow-y: auto; }
+:global(.personal-info-dialog) { display: flex; flex-direction: column; height: min(540px, 88dvh); }
+:global(.personal-info-dialog .el-dialog__body) { flex: 1; min-height: 0; overflow-y: auto; }
 :global(.personal-info-dialog .el-dialog__header), :global(.personal-info-dialog .el-dialog__footer) { flex-shrink: 0; }
 .profile-details :deep(.el-descriptions__label) { display: inline-block; width: 90px; color: #65748c; }
+.profile-details:lang(fr) :deep(.el-descriptions__label) { width: 140px; }
 .profile-details :deep(.el-descriptions__content) { overflow-wrap: anywhere; white-space: pre-wrap; }
 .profile-error { margin-bottom: 16px; }
 .password-section { padding-top: 4px; }

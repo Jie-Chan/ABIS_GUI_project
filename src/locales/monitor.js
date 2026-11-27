@@ -1,4 +1,4 @@
-import { t } from './index.js'
+import { locale, t } from './index.js'
 import { formatDateTime } from '../utils/datetime.js'
 
 export function monitorText(key, variables) {
@@ -6,7 +6,7 @@ export function monitorText(key, variables) {
 }
 
 export function monitorLocale() {
-  return globalThis.document?.documentElement.lang || 'zh-CN'
+  return locale.value
 }
 
 export function formatMonitorDateTime(value) {

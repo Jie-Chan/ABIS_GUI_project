@@ -160,6 +160,7 @@
  * @property {LogStage[]} stages 摘要可以为空，详情按链路逻辑顺序排列
  * @property {unknown} [requestBody] 同步详情直接返回的请求正文
  * @property {unknown} [responseBody] 同步详情直接返回的响应正文
+ * @property {string[]} [lokiLogs] 同步详情返回的原始应用日志
  * @property {string} calledAt
  * @property {string} caller
  * @property {string|null} sourceIp 已确认的原始请求发起方 IP；不回退到 MQ、适配服务或重试节点

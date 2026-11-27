@@ -1,0 +1,101 @@
+{
+  "filters": {
+    "keyword": "关键词",
+    "placeholder": "搜索用户名或姓名"
+  },
+  "fields": {
+    "id": "账户 ID",
+    "username": "用户名",
+    "displayName": "姓名",
+    "role": "角色",
+    "enabled": "启用状态",
+    "createdAt": "创建时间",
+    "lastLoginAt": "最近登录时间",
+    "operations": "操作",
+    "phone": "电话",
+    "email": "邮箱",
+    "remark": "备注"
+  },
+  "status": {
+    "enabled": "启用",
+    "disabled": "禁用",
+    "unknown": "未知",
+    "readOnly": "仅可查看"
+  },
+  "actions": {
+    "create": "新建账户",
+    "edit": "编辑",
+    "editAccount": "编辑账户",
+    "enable": "启用",
+    "disable": "禁用",
+    "disableAccount": "禁用账户",
+    "delete": "删除",
+    "deleteAccount": "删除账户",
+    "resetPassword": "重置密码",
+    "moreFor": "更多：{username}"
+  },
+  "form": {
+    "optional": "选填",
+    "roleLocked": "本人及管理员账户的角色不可修改。"
+  },
+  "messages": {
+    "loadFailed": "读取账户列表失败",
+    "queryFailed": "查询失败，请重试",
+    "noResults": "暂无匹配账户",
+    "selfDisable": "不能禁用本人账户",
+    "adminDisable": "不能禁用管理员账户",
+    "unavailableAction": "账户身份或权限信息不完整，暂不可操作",
+    "changed": "账户信息已变化，请关闭后重新编辑",
+    "created": "账户已创建",
+    "updated": "账户已更新",
+    "enabled": "账户已启用",
+    "disabled": "账户已禁用",
+    "deleted": "账户已删除",
+    "passwordReset": "密码已重置",
+    "actionFailed": "操作失败",
+    "deleteFailed": "删除失败",
+    "resetFailed": "重置失败"
+  },
+  "confirmation": {
+    "save": "确认保存账户信息？",
+    "enable": "确认启用账户「{username}」？",
+    "enableEffect": "启用后允许该账户登录。",
+    "disable": "禁用账户「{username}」？",
+    "disableEffect": "禁用后，该账户将无法登录。",
+    "delete": "删除账户「{username}」？",
+    "deleteEffect": "删除后，该账户会从账户列表移除，并且无法登录。",
+    "resetPassword": "重置账户「{username}」的密码？",
+    "resetPasswordEffect": "重置后，原密码将失效。"
+  },
+  "credential": {
+    "createdTitle": "账户创建结果",
+    "resetTitle": "密码重置结果",
+    "account": "账户：{username}",
+    "keepSafe": "请妥善保管并交付密码，关闭后将不再显示。",
+    "password": "账户密码",
+    "notReturned": "操作成功，服务未返回密码。请联系系统管理员获取账户密码。"
+  },
+  "errors": {
+    "noPermission": "没有账户管理权限",
+    "incomplete": "请填写用户名、姓名并选择角色",
+    "duplicateUsername": "用户名已存在",
+    "lockedRole": "不能修改本人或管理员账户的角色",
+    "lockedStatus": "不能禁用本人或管理员账户",
+    "lockedDelete": "不能删除本人或管理员账户",
+    "lockedReset": "不能重置本人或管理员账户的密码"
+  },
+  "profile": {
+    "details": "基本资料",
+    "changePassword": "修改密码",
+    "oldPassword": "原密码",
+    "newPassword": "新密码",
+    "confirmPassword": "确认新密码",
+    "savePassword": "保存新密码",
+    "loadFailed": "读取个人信息失败，请稍后重试",
+    "confirmChange": "确认修改本人密码？",
+    "relogin": "修改成功后请重新登录。",
+    "changed": "密码已修改，请重新登录",
+    "passwordsRequired": "请填写原密码和新密码",
+    "passwordTooShort": "新密码至少包含 7 个字符"
+  }
+}

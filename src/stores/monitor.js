@@ -12,6 +12,7 @@ import { monitorText } from '@/locales/monitor'
 export const useMonitorStore = defineStore('monitor', () => {
   const items = ref([])
   const fetchedAt = ref('')
+  const lastSuccessfulStatusAt = ref('')
   const loading = ref(false)
   const error = ref('')
   const serviceId = ref(null)
@@ -61,6 +62,7 @@ export const useMonitorStore = defineStore('monitor', () => {
         if (pending !== request) return
         items.value = result.items
         fetchedAt.value = result.fetchedAt
+        if (!result.statusError) lastSuccessfulStatusAt.value = result.fetchedAt
         error.value = result.statusError ? monitorText('messages.servicesFailed') : ''
         if (requestedService) applyTrend(result.trend, request)
       } catch (e) {
@@ -127,5 +129,5 @@ export const useMonitorStore = defineStore('monitor', () => {
     }
   }
 
-  return { items, fetchedAt, loading, error, serviceId, rangeId, trend, trendError, refresh, selectService, selectRange, start, stop }
+  return { items, fetchedAt, lastSuccessfulStatusAt, loading, error, serviceId, rangeId, trend, trendError, refresh, selectService, selectRange, start, stop }
 })

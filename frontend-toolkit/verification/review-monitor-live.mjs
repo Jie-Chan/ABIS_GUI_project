@@ -6,6 +6,7 @@ import { serviceInstance, stubHostOverview, testHosts } from './host-overview-fi
 
 const base = new URL(process.env.ABIS_PREVIEW_URL || 'http://127.0.0.1:5186').origin
 const windowEnd = '2026-11-19T11:20:00.000Z'
+const staleMessage = '监控数据暂未更新，当前显示 19:20:00 的数据。'
 const point = (offsetSeconds, cpuPercent, memoryUsedMiB, netRxBps, netTxBps) => ({
   collectedAt: new Date(Date.parse(windowEnd) - offsetSeconds * 1000).toISOString(),
   cpuPercent, memoryUsedMiB, netRxBps, netTxBps,
@@ -45,13 +46,18 @@ const legend = () => page.locator('.metric-legend')
 const tooltips = () => page.locator('.metric-tooltip')
 const visibleIds = () => page.locator('[data-service]').evaluateAll(nodes => nodes.map(n => n.dataset.service))
 const counts = () => page.locator('.status-overview .summary-count').allTextContents()
-const settle = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+const settle = (view = page) => view.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
 const go = path => page.evaluate(path => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(path), path)
 const pass = name => console.log('PASS', name)
 const highlightedServices = view => view.locator('.service-row.is-highlighted').evaluateAll(nodes => nodes.map(n => n.closest('[data-service]').dataset.service))
 const highlightedInstances = view => view.locator('.instance-row.is-highlighted').evaluateAll(nodes => nodes.map(n => n.dataset.hostId))
 const statusColors = view => view.locator('[data-service="face"] .state-count').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).color))
 const mixedColors = ['rgb(11, 116, 78)', 'rgb(181, 42, 53)', 'rgb(84, 91, 102)']
+const instanceToggleBox = view => view.locator('#service-detail .instance-toggle').evaluate(button => {
+  const { x, y, width, height } = button.getBoundingClientRect()
+  const header = button.closest('.monitor-detail-header').getBoundingClientRect()
+  return { x: x - header.x, y: y - header.y, width, height }
+})
 
 const desktopGeometry = () => page.evaluate(() => {
   const scroller = document.querySelector('.service-detail-content')
@@ -92,7 +98,7 @@ function supplyHealth(route) {
   const statusError = mode === 'source-failure'
   const items = mode === 'no-services' ? [] : [
     { serviceId: 'face', instances: [
-      instance('app-1', 'normal'),
+      instance('app-1', 'running'),
       { ...instance('algorithm-vm-1', mode === 'trend-failure' ? 'normal' : 'abnormal'), instanceDisplayName: { 'zh-CN': faceInstanceNames[1] } },
       instance('algorithm-vm-2', 'unknown'),
     ] },
@@ -101,7 +107,7 @@ function supplyHealth(route) {
   ]
   if (mode === 'no-system') items.splice(items.findIndex(item => item.serviceId === 'abis-system'), 1)
   if (mode === 'healthy' || mode === 'no-system') {
-    for (const instance of items[0].instances) instance.status = 'normal'
+    for (const instance of items[0].instances.slice(1)) instance.status = 'normal'
   }
   if (statusError) {
     for (const item of items) for (const instance of item.instances) instance.status = 'unknown'
@@ -129,7 +135,8 @@ function supplyHealth(route) {
     const instanceFailed = fullFailure || (mode === 'partial-failure' && i.hostId === 'algorithm-vm-1')
     return { hostId: i.hostId, points: instanceFailed || mode === 'empty' ? [] : points[i.hostId] ?? [], ...(instanceFailed ? { failed: true } : {}) }
   }), ...(failed ? { failed } : {}) } : undefined
-  const reply = () => route.fulfill({ json: { fetchedAt: windowEnd, items, trend, statusError } })
+  const fetchedAt = statusError ? '2026-11-19T11:21:00.000Z' : windowEnd
+  const reply = () => route.fulfill({ json: { fetchedAt, items, trend, statusError } })
   if (id === 'gateway' && deferredGateway) return deferredGateway.promise.then(reply)
   if (id === 'face' && range === '30d' && deferredRange) return deferredRange.promise.then(reply)
   if (deferredRetry) return deferredRetry.promise.then(reply)
@@ -349,7 +356,7 @@ try {
   assert.equal(await page.getByText('读取容器趋势失败', { exact: true }).count(), 0)
   mode = 'status-failure'
   await pollFace()
-  await page.getByText('监控数据暂未更新', { exact: true }).waitFor()
+  await page.getByText(staleMessage, { exact: true }).waitFor()
   assert.deepEqual(await counts(), ['3', '0', '0', '3'])
   assert.equal(reads.at(-1), 'face')
   mode = 'ready'
@@ -514,6 +521,7 @@ try {
     mode = failureMode
     await readTrend('face', '24h', () => page.clock.fastForward(60000))
     await headerRetry.waitFor()
+    await page.getByText(staleMessage, { exact: true }).waitFor()
     assert.equal(await button('重试').count(), 1)
     assert.equal(await page.locator('.service-detail .monitor-feedback.is-error').count(), 0)
     assert.deepEqual(await counts(), ['3', '0', '0', '3'])
@@ -626,9 +634,11 @@ try {
     await toggle(expected).waitFor()
     await page.waitForFunction(id => document.querySelector('[data-service="' + id + '"] button')?.getAttribute('aria-pressed') === 'true', expected)
     assert.equal(await rangeSelect.inputValue(), '1h')
+    assert.equal(await service('face').locator('.service-status').innerText(), '正常')
+    assert.equal(await service('face').locator('.service-count').innerText(), '3/3')
   }
   assert.deepEqual(errors, [])
-  pass('the first configured service is selected when ABIS_System is absent, and ABIS_System is preferred with no errors')
+  pass('running and healthy instances share one normal count, and service selection follows configured availability')
 
   await go('/applicants')
   mode = 'three-instance-samples'
@@ -643,35 +653,44 @@ try {
   pass('one hover compares all three instances at their nearest samples and marks the actual times')
 
   const instanceList = detail.locator('#service-instance-list')
-  const instanceSummary = detail.locator('.instance-summary')
+  const detailHeader = detail.locator('.monitor-detail-header')
+  const instanceSummary = detailHeader.locator('#service-instance-counts')
   const collapseInstances = button('收起实例')
   const expandInstances = button('展开实例')
   assert.equal(await collapseInstances.getAttribute('aria-expanded'), 'true')
-  const toggleBounds = await collapseInstances.boundingBox()
+  const expandedToggleBox = await instanceToggleBox(page)
   const beforeCollapse = reads.length
   await collapseInstances.press('Enter')
   await expandInstances.waitFor()
   assert.equal(await expandInstances.getAttribute('aria-expanded'), 'false')
-  assert.deepEqual(await expandInstances.boundingBox(), toggleBounds)
+  assert.deepEqual(await instanceToggleBox(page), expandedToggleBox)
   assert.ok(await expandInstances.evaluate(node => document.activeElement === node))
+  assert.equal(await expandInstances.getAttribute('aria-describedby'), 'service-instance-counts')
   assert.equal(await instanceList.isVisible(), false)
+  const [titleBox, summaryBox, expandBox] = await Promise.all(
+    [detailHeader.getByRole('heading'), instanceSummary, expandInstances].map(locator => locator.boundingBox()))
+  assert.ok(titleBox.x + titleBox.width <= summaryBox.x && summaryBox.x + summaryBox.width <= expandBox.x)
+  assert.ok(Math.abs(summaryBox.y + summaryBox.height / 2 - expandBox.y - expandBox.height / 2) <= 1)
   assert.equal(await instanceSummary.locator(':scope > span').first().innerText(), '3 个实例')
   assert.deepEqual((await instanceSummary.locator('.state-count').allTextContents()).map(text => text.replace('·', '').trim()),
     ['1 正常', '1 异常', '1 未知'])
+  assert.deepEqual(await instanceSummary.locator('.state-count').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).color)), mixedColors)
+  assert.equal(await detail.locator('.service-detail-content > :visible').count(), 1)
+  assert.equal(await detail.locator('.service-detail-content > .service-trends').isVisible(), true)
   assert.equal(reads.length, beforeCollapse)
-  const collapsedTop = (await chart('容器 CPU').boundingBox()).y
   await toggle('gateway').click()
   await chart('容器 CPU').locator('.metric-line').waitFor()
   assert.equal(await instanceSummary.count(), 0)
   assert.equal(await collapseInstances.count(), 0)
   assert.equal(await instanceList.getByRole('link').count(), 1)
-  assert.equal((await chart('容器 CPU').boundingBox()).y, collapsedTop)
   await toggle('face').click()
   await expandInstances.waitFor()
   await expandInstances.press('Enter')
   assert.equal(await instanceList.getByRole('link').count(), 3)
   assert.ok(await collapseInstances.evaluate(node => document.activeElement === node))
-  pass('the instance list collapses to one status row, aligns with a single-instance service, and remembers the choice when switching')
+  assert.equal(await instanceSummary.count(), 0)
+  assert.deepEqual(await instanceToggleBox(page), expandedToggleBox)
+  pass('collapsed counts sit beside the service title while the toggle keeps its position and keyboard focus')
 
   mode = 'ready'
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'zh-CN' })
@@ -708,13 +727,26 @@ try {
     && cards.every((card, i) => i === 0 || card.getBoundingClientRect().top >= cards[i - 1].getBoundingClientRect().bottom)))
   pass('touch highlighting persists while opening a service and switches or clears without removing rows')
 
-  await mobile.getByRole('button', { name: '收起实例', exact: true }).tap()
-  const mobileSummary = mobile.locator('.instance-summary')
-  await mobileSummary.waitFor()
-  assert.equal((await mobileSummary.boundingBox()).height, 44)
-  await mobile.getByRole('button', { name: '展开实例', exact: true }).tap()
-  assert.equal(await mobile.locator('#service-instance-list').getByRole('link').count(), 3)
-  pass('mobile can collapse and expand the instance list with a single-line summary')
+  const mobileHeader = mobile.locator('#service-detail .monitor-detail-header')
+  for (const width of [390, 320]) {
+    await mobile.setViewportSize({ width, height: 844 })
+    await settle(mobile)
+    const toggleBox = await instanceToggleBox(mobile)
+    await mobile.getByRole('button', { name: '收起实例', exact: true }).tap()
+    await mobileHeader.locator('#service-instance-counts').waitFor()
+    assert.deepEqual(await instanceToggleBox(mobile), toggleBox)
+    assert.ok(await mobileHeader.evaluate(header => {
+      const { left, right } = header.getBoundingClientRect()
+      return [...header.querySelectorAll('h2, .instance-summary, .instance-toggle, .history-range')].every(item => {
+        const box = item.getBoundingClientRect()
+        return box.left >= left && box.right <= right
+      })
+    }))
+    await mobile.getByRole('button', { name: '展开实例', exact: true }).tap()
+    assert.equal(await mobile.locator('#service-instance-list').getByRole('link').count(), 3)
+    assert.deepEqual(await instanceToggleBox(mobile), toggleBox)
+  }
+  pass('320px and 390px mobile headers fit all controls and keep the toggle fixed when counts wrap')
 } finally {
   await browser.close()
 }

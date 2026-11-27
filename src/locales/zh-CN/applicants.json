@@ -16,8 +16,68 @@
     "right_little": { "label": "右手小指", "shortLabel": "小指" }
   },
   "unknownFinger": "指位未标注",
+  "changeColumns": { "operation": "操作类型", "effectiveAt": "生效时间" },
   "changeOperations": {
     "enroll": "注册",
     "delete": "删除"
+  },
+  "fields": {
+    "userId": "申请人 ID",
+    "enrolledAt": "首次注册",
+    "updatedAt": "更新时间",
+    "operations": "操作"
+  },
+  "list": {
+    "placeholder": "输入完整申请人 ID",
+    "queryFailed": "查询申请人失败，请重试",
+    "retryQuery": "查询失败，请重试",
+    "empty": "暂无匹配的申请人"
+  },
+  "detail": {
+    "title": "申请人详情",
+    "loadFailed": "读取申请人详情失败，请重试",
+    "images": "当前入库图像",
+    "changes": "入库变更记录",
+    "noChanges": "暂无已记录的入库变更",
+    "viewLog": "查看日志"
+  },
+  "recaptureAcceptance": {
+    "currentScenario": "当前状态：{scenario}",
+    "loadFailed": "读取当前状态失败",
+    "changeFailed": "切换状态失败",
+    "invalidScenario": "未知的重采样例状态",
+    "restoreDefault": "恢复默认数据",
+    "viewApplicants": "查看申请人列表",
+    "scenarios": {
+      "default": "默认数据",
+      "document-original": "三人旧数据有效",
+      "document-deleted": "三人双模态删除",
+      "document-face": "三人新人脸入库",
+      "document-complete": "三人重采结果",
+      "original": "原有人脸及 10 指",
+      "deleted": "双模态删除，暂时退出列表",
+      "face": "新人脸入库，恢复列表",
+      "complete": "新指纹：9 指位",
+      "failed": "新人脸成功，指纹注册失败"
+    }
+  },
+  "image": {
+    "title": "入库图像详情",
+    "view": "查看入库图像 {image}",
+    "subject": "申请人 {id} · {modality}",
+    "withFinger": "{modality} · {finger}",
+    "withStatus": "{image} · {status}",
+    "labelWithStatus": "{label}：{status}",
+    "noEnrollment": "未入库",
+    "enrolled": "已入库",
+    "loading": "图像加载中…",
+    "unavailable": "图像不可用",
+    "tenFingers": "当前入库指纹图像",
+    "quality": "质量分",
+    "qualityValue": "质量分 {value}",
+    "qualityMissing": "质量分未提供",
+    "notProvided": "未提供",
+    "updatedAt": "图像更新时间",
+    "fingerPosition": "指位"
   }
 }

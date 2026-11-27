@@ -1,5 +1,5 @@
 import { DEFAULT_HOST_RESOURCE_RANGE, HOST_RESOURCES_PATH } from '@/constants/hostResources'
-import { MONITOR_HEALTH_PATH, MONITOR_SERVICE_IDS, MONITOR_STATUS_META } from '@/constants/monitor'
+import { MONITOR_HEALTH_PATH, MONITOR_INSTANCE_STATUSES, MONITOR_SERVICE_IDS } from '@/constants/monitor'
 import { SESSION_EXPIRED_EVENT, TOKEN_KEY } from './config'
 import { LocalizedError, managementError } from './errors'
 
@@ -36,7 +36,7 @@ export async function readHealth({ serviceId, range = DEFAULT_HOST_RESOURCE_RANG
   if (typeof json?.fetchedAt !== 'string' || !Number.isFinite(Date.parse(json.fetchedAt)) || !Array.isArray(json.items)
     || !json.items.every(item => MONITOR_SERVICE_IDS.has(item?.serviceId) && Array.isArray(item.instances)
       && item.instances.every(instance => typeof instance?.hostId === 'string'
-        && typeof instance.displayName?.['zh-CN'] === 'string' && Object.hasOwn(MONITOR_STATUS_META, instance.status)))) {
+        && typeof instance.displayName?.['zh-CN'] === 'string' && MONITOR_INSTANCE_STATUSES.has(instance.status)))) {
     throw new LocalizedError(fallback)
   }
   return { fetchedAt: json.fetchedAt, items: json.items, trend: json.trend, statusError: json.statusError === true }

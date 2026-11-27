@@ -6,6 +6,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/api'
 import { TOKEN_KEY } from '@/api/config'
+import { LocalizedError } from '@/api/errors'
 import { hasPermission as checkPermission } from '@/constants/roles'
 import { useNavigationStore } from '@/stores/navigation'
 import { useApplicantListStore } from '@/stores/applicants'
@@ -52,7 +53,7 @@ export const useAuthStore = defineStore('auth', () => {
     const currentToken = token.value
     const session = await api.getSession()
     if (token.value !== currentToken) return
-    if (!session?.account) throw new Error('登录状态已失效，请重新登录')
+    if (!session?.account) throw new LocalizedError('errors.keys.UNAUTHENTICATED')
     account.value = session.account
   }
 

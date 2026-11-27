@@ -34,9 +34,13 @@ async function checkPreview(image,record,id,name){
  const metadata=async label=>preview.locator('.image-metadata .el-descriptions__label').filter({hasText:new RegExp(`^${label}$`)}).locator('xpath=following-sibling::*[1]').innerText()
  assert.equal(await metadata('申请人 ID'),id);assert.equal(await metadata('图像更新时间'),record.displayTime)
  const box=await preview.locator('.enrollment-preview').boundingBox();assert.ok(box.y>=15.9&&box.y+box.height<=page.viewportSize().height-15.9)
- for(const target of[preview.locator('.el-dialog__header'),preview.locator('.el-dialog__headerbtn'),preview.getByRole('button',{name:'关闭图像',exact:true})]){const r=await target.boundingBox();assert.ok(r&&r.y>=15.9&&r.y+r.height<=page.viewportSize().height-15.9)}
+ const footerClose=preview.getByRole('button',{name:'关闭预览',exact:true})
+ assert.equal(await footerClose.count(),Number(record.feature==='face'))
+ const controls=[preview.locator('.el-dialog__header'),preview.locator('.el-dialog__headerbtn')]
+ if(record.feature==='face')controls.push(footerClose)
+ for(const target of controls){const r=await target.boundingBox();assert.ok(r&&r.y>=15.9&&r.y+r.height<=page.viewportSize().height-15.9)}
  assert.equal(await preview.locator('img').evaluate(n=>getComputedStyle(n).objectFit),'contain')
- await shot(`preview-${name}`);measurements.push({kind:'preview',name,viewport:page.viewportSize(),box,quality:(await quality.innerText()).trim()});await preview.getByRole('button',{name:'关闭图像',exact:true}).click();await preview.waitFor({state:'hidden'})
+ await shot(`preview-${name}`);measurements.push({kind:'preview',name,viewport:page.viewportSize(),box,quality:(await quality.innerText()).trim()});await preview.locator('.el-dialog__headerbtn').click();await preview.waitFor({state:'hidden'})
 }
 try{
  await page.goto(`${base}/login`);await page.getByLabel('用户名',{exact:true}).fill('admin');await page.getByLabel('密码',{exact:true}).fill('admin123');await button('登录').click();await page.waitForURL('**/monitor');await page.getByRole('menuitem',{name:'申请人列表',exact:true}).click();await page.waitForURL('**/applicants');await loaded()

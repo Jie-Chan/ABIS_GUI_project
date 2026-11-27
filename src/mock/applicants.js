@@ -19,7 +19,7 @@ export function buildEnrollmentSubjects(logs) {
     if (log.api === 'enrollment' && log.feature === 'face' && !firstFace.has(log.userId)) firstFace.set(log.userId, at)
     if (log.collectionRound > 1) updated.set(log.userId, at)
     const history = changes.get(log.userId) || []
-    history.push({ changeId: log.requestId, userId: log.userId, operation: log.api === 'enrollment' ? '注册' : '删除', feature: log.feature, effectiveAt: at,
+    history.push({ changeId: log.requestId, userId: log.userId, operation: log.api === 'enrollment' ? 'enroll' : 'delete', feature: log.feature, effectiveAt: at,
       fingerCount: log.feature === 'finger' && log.api === 'enrollment' ? new Set(records.filter(record => FINGER_POSITIONS.some(position => position.key === record.fingerPosition)).map(record => record.fingerPosition)).size : null,
       requestId: log.requestId, requestIds: [log.requestId],
     })

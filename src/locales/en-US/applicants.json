@@ -15,5 +15,69 @@
     "right_ring": { "label": "Right ring finger", "shortLabel": "Ring finger" },
     "right_little": { "label": "Right little finger", "shortLabel": "Little finger" }
   },
-  "unknownFinger": "Unspecified finger position"
+  "unknownFinger": "Unspecified finger position",
+  "changeColumns": { "operation": "Operation type", "effectiveAt": "Effective at" },
+  "changeOperations": {
+    "enroll": "Enrollment",
+    "delete": "Deletion"
+  },
+  "fields": {
+    "userId": "Applicant ID",
+    "enrolledAt": "First enrollment",
+    "updatedAt": "Last updated",
+    "operations": "Actions"
+  },
+  "list": {
+    "placeholder": "Enter full applicant ID",
+    "queryFailed": "Could not load applicants. Try again.",
+    "retryQuery": "Search failed. Try again.",
+    "empty": "No matching applicants"
+  },
+  "detail": {
+    "title": "Applicant details",
+    "loadFailed": "Could not load applicant details. Try again.",
+    "images": "Current enrollment images",
+    "changes": "Enrollment history",
+    "noChanges": "No enrollment changes recorded",
+    "viewLog": "View log"
+  },
+  "recaptureAcceptance": {
+    "currentScenario": "Current scenario: {scenario}",
+    "loadFailed": "Could not load the current scenario",
+    "changeFailed": "Could not switch scenarios",
+    "invalidScenario": "Unknown recapture scenario",
+    "restoreDefault": "Restore default data",
+    "viewApplicants": "View applicants",
+    "scenarios": {
+      "default": "Default data",
+      "document-original": "Original data for all three applicants",
+      "document-deleted": "Both modalities deleted for all three applicants",
+      "document-face": "New facial images enrolled for all three applicants",
+      "document-complete": "Recapture results for all three applicants",
+      "original": "Original face and ten fingerprints",
+      "deleted": "Both modalities deleted, applicant removed from the list",
+      "face": "New facial image enrolled, applicant back in the list",
+      "complete": "Nine new fingerprints",
+      "failed": "New facial image enrolled, fingerprint enrollment failed"
+    }
+  },
+  "image": {
+    "title": "Enrollment image details",
+    "view": "View enrollment image for {image}",
+    "subject": "Applicant {id} · {modality}",
+    "withFinger": "{modality} · {finger}",
+    "withStatus": "{image} · {status}",
+    "labelWithStatus": "{label}: {status}",
+    "noEnrollment": "Not enrolled",
+    "enrolled": "Enrolled",
+    "loading": "Loading image…",
+    "unavailable": "Image unavailable",
+    "tenFingers": "Current fingerprint images",
+    "quality": "Quality score",
+    "qualityValue": "Quality score {value}",
+    "qualityMissing": "Quality score not provided",
+    "notProvided": "Not provided",
+    "updatedAt": "Image last updated",
+    "fingerPosition": "Finger position"
+  }
 }

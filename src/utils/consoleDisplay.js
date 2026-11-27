@@ -20,6 +20,7 @@ function configuredShortcuts(ids) {
 function normalizeConsoleDisplay(config) {
   const audits = config?.lists?.audits
   return {
+    locale: config?.locale,
     lists: {
       logs: listConfig(config?.lists?.logs, 'receivedAt'),
       audits: {
@@ -29,6 +30,7 @@ function normalizeConsoleDisplay(config) {
       accounts: listConfig(config?.lists?.accounts),
     },
     logImagePreview: normalizeImagePreview(config?.logImagePreview, { width: 900, maxImageHeight: 640 }),
+    watermark: { enabled: config?.watermark?.enabled !== false },
     timeRangeShortcuts: configuredShortcuts(config?.timeRangeShortcuts),
   }
 }
