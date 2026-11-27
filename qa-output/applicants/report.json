@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "six-column list admits only current face registrations, allows missing fingers, and removes modality and person-level log actions",
+    "replaying whole-person deletion and recapture replaces ten old fingers with nine current fingers while preserving first face enrollment time",
+    "failed finger enrollment cannot undo the new face or advance its change time, and explicit request links distinguish each enrollment and deletion round",
+    "detail defaults to current images, arranges ten finger positions, and keeps thumbnail zoom and metadata",
+    "change-log navigation scopes both list and CSV to the single selected registration and returns to the original applicant drawer tab",
+    "nine-finger recapture UI shows only the new records and each change navigates to exactly its own request, including separate face/finger deletions",
+    "browser back restores the change-history tab and a nonzero drawer scroll position",
+    "face deletion removes the applicant, face re-enrollment restores it without stale fingers, and failed finger enrollment stays out of applied changes",
+    "exact ID queries, reset and both globally sorted time fields remain available under the face-admission rule",
+    "detail read failures support explicit recovery",
+    "six-column list, image groups and change history fit 320–1920px",
+    "zero browser errors and zero real-backend requests"
+  ],
+  "errors": [],
+  "backendRequests": []
+}

@@ -1,0 +1,200 @@
+<div id="abis-processing-type" class="viz-dotted-background" lang="zh-CN" aria-label="日志详情处理过程的字号对照">
+  <section class="type-example" aria-labelledby="current-style">
+    <h2 id="current-style">当前样式</h2>
+    <details open class="stage">
+      <summary>
+        <span class="stage-name">ABIS 处理</span>
+        <span class="status failed">失败</span>
+        <span class="duration">1.43 s</span>
+      </summary>
+      <ol class="timeline">
+        <li class="event success">
+          <time datetime="09:38:21.417">09:38:21.417</time>
+          <div class="event-content">
+            <div class="event-heading"><h3>接收请求</h3><span class="status received">已接收</span></div>
+            <p class="note">指纹 · 1:1 核验 · 申请人 ID 100823</p>
+          </div>
+        </li>
+        <li class="event error">
+          <time datetime="09:38:21.423">09:38:21.423</time>
+          <div class="event-content">
+            <div class="event-heading"><h3>业务处理</h3><span class="status failed">失败</span></div>
+            <p class="reason">指纹服务调用超时，未返回核验结果。</p>
+          </div>
+        </li>
+        <li class="event success">
+          <time datetime="09:38:22.847">09:38:22.847</time>
+          <div class="event-content">
+            <div class="event-heading"><h3>发送响应</h3><span class="status received">已响应</span><span class="duration http">HTTP 500</span></div>
+          </div>
+        </li>
+      </ol>
+    </details>
+    <p class="type-key">阶段 14px · 节点 14px · 时间 11px · 失败原因 12px</p>
+  </section>
+  <section class="type-example proposed" aria-labelledby="proposed-style">
+    <h2 id="proposed-style">建议样式</h2>
+    <details open class="stage">
+      <summary>
+        <span class="stage-name">ABIS 处理</span>
+        <span class="status failed">失败</span>
+        <span class="duration">1.43 s</span>
+      </summary>
+      <ol class="timeline">
+        <li class="event success">
+          <time datetime="09:38:21.417">09:38:21.417</time>
+          <div class="event-content">
+            <div class="event-heading"><h3>接收请求</h3><span class="status received">已接收</span></div>
+            <p class="note">指纹 · 1:1 核验 · 申请人 ID 100823</p>
+          </div>
+        </li>
+        <li class="event error">
+          <time datetime="09:38:21.423">09:38:21.423</time>
+          <div class="event-content">
+            <div class="event-heading"><h3>业务处理</h3><span class="status failed">失败</span></div>
+            <p class="reason">指纹服务调用超时，未返回核验结果。</p>
+          </div>
+        </li>
+        <li class="event success">
+          <time datetime="09:38:22.847">09:38:22.847</time>
+          <div class="event-content">
+            <div class="event-heading"><h3>发送响应</h3><span class="status received">已响应</span><span class="duration http">HTTP 500</span></div>
+          </div>
+        </li>
+      </ol>
+    </details>
+    <p class="type-key">阶段 15px · 节点 13px · 时间 12px · 失败原因 13px</p>
+  </section>
+</div>
+
+<style>
+  #abis-processing-type {
+    --ink: light-dark(#17263c, #e2ebf7);
+    --muted-ink: light-dark(#536784, #a6b9d4);
+    --stage-fill: light-dark(#fff, #202e43);
+    --stage-head: light-dark(#f7f9fc, #293a52);
+    --stroke: light-dark(#dce5f0, #40536c);
+    --success: light-dark(#1a664b, #8bd6b5);
+    --success-fill: light-dark(#e9f7ef, #204639);
+    --failure: light-dark(#a33340, #ffb2b4);
+    --failure-fill: light-dark(#fceef0, #502f3a);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 18px;
+    padding: 14px;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  }
+  #abis-processing-type .type-example { min-width: 0; }
+  #abis-processing-type h2 { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
+  #abis-processing-type .stage {
+    border: 1px solid var(--stroke);
+    border-radius: 8px;
+    background: var(--stage-fill);
+  }
+  #abis-processing-type summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 7px;
+    background: var(--stage-head);
+  }
+  #abis-processing-type summary::-webkit-details-marker { display: none; }
+  #abis-processing-type .stage[open] summary {
+    border-bottom: 1px solid var(--stroke);
+    border-radius: 7px 7px 0 0;
+  }
+  #abis-processing-type summary::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid var(--muted-ink);
+    border-width: 0 1px 1px 0;
+    transform: rotate(-45deg);
+  }
+  #abis-processing-type .stage[open] summary::after { transform: rotate(45deg); }
+  #abis-processing-type .stage-name { flex: 1; font-size: 14px; line-height: 22px; font-weight: 600; }
+  #abis-processing-type .status {
+    border-radius: 3px;
+    padding: 0 7px;
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+  #abis-processing-type .received { background: var(--success-fill); color: var(--success); }
+  #abis-processing-type .failed { background: var(--failure-fill); color: var(--failure); }
+  #abis-processing-type .duration {
+    color: var(--muted-ink);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  #abis-processing-type .http { margin-inline-start: auto; }
+  #abis-processing-type .timeline {
+    display: grid;
+    row-gap: 14px;
+    margin: 0;
+    padding: 13px 14px;
+    list-style: none;
+  }
+  #abis-processing-type .event {
+    position: relative;
+    display: grid;
+    grid-template-columns: 114px minmax(0, 1fr);
+    column-gap: 23px;
+  }
+  #abis-processing-type .event::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 118px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--success);
+  }
+  #abis-processing-type .event.error::after { background: var(--failure); }
+  #abis-processing-type .event:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset: 13px auto -27px 121px;
+    width: 1px;
+    background: var(--stroke);
+  }
+  #abis-processing-type time {
+    color: var(--muted-ink);
+    font: 11px/24px ui-monospace, SFMono-Regular, Consolas, monospace;
+    white-space: nowrap;
+  }
+  #abis-processing-type .event-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 7px;
+    min-height: 24px;
+  }
+  #abis-processing-type h3 { margin: 0; font-size: 14px; line-height: 22px; font-weight: 600; }
+  #abis-processing-type :is(.note, .reason, .type-key) {
+    margin: 0;
+    color: var(--muted-ink);
+    font-size: 12px;
+    line-height: 19px;
+    overflow-wrap: anywhere;
+  }
+  #abis-processing-type .type-key { margin-top: 7px; }
+  #abis-processing-type .proposed .stage-name { font-size: 15px; }
+  #abis-processing-type .proposed h3 { font-size: 13px; }
+  #abis-processing-type .proposed time { font-size: 12px; }
+  #abis-processing-type .proposed .reason { font-size: 13px; color: var(--ink); }
+  @media (max-width: 740px) {
+    #abis-processing-type { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  }
+  @media (max-width: 420px) {
+    #abis-processing-type .event { grid-template-columns: 96px minmax(0, 1fr); column-gap: 17px; }
+    #abis-processing-type .event::after { left: 98px; }
+    #abis-processing-type .event:not(:last-child)::before { left: 101px; }
+  }
+</style>
